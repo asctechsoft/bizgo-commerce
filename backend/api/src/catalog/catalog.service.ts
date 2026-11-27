@@ -8,6 +8,7 @@ import { PrismaService } from '../infra/prisma.service';
 import type {
   AdminCategoryDto,
   AdminProductDto,
+  AdminProductSummaryDto,
   PublicCategoryDto,
   PublicProductDetailDto,
   PublicProductDto,
@@ -45,12 +46,25 @@ function adminSort(sort: string | undefined): Prisma.ProductOrderByWithRelationI
       return [{ displayName: 'desc' }, { id: 'asc' }];
     case 'newest':
       return [{ createdAt: 'desc' }, { id: 'asc' }];
+    case 'updated':
+      return [{ updatedAt: 'desc' }, { id: 'asc' }];
     case 'status':
       return [{ status: 'asc' }, { sourceIndex: 'asc' }];
     default:
       return [{ sourceIndex: 'asc' }];
   }
 }
+
+const ADMIN_INCLUDE = {
+  category: true,
+  media: true,
+  aliases: true,
+  variants: {
+    include: { priceRules: { where: { channel: 'RETAIL' as const } }, balances: true },
+  },
+} satisfies Prisma.ProductInclude;
+
+type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof ADMIN_INCLUDE }>;
 
 /** Source catalogue items stay browsable while DRAFT, but only ACTIVE items (passed the SKU gate) can be sold. */
 const BROWSABLE: Array<'ACTIVE' | 'DRAFT'> = ['ACTIVE', 'DRAFT'];
@@ -216,12 +230,13 @@ export class CatalogService {
         orderBy: adminSort(q.sort),
         skip: (page - 1) * limit,
         take: limit,
-        include: { category: true, media: true, aliases: true },
+        include: ADMIN_INCLUDE,
       }),
       this.prisma.product.count({ where }),
     ]);
+    const now = this.clock.now();
     return new Paginated(
-      rows.map((p) => this.toAdmin(p)),
+      rows.map((p) => this.toAdmin(p, now)),
       page,
       limit,
       total,
@@ -231,15 +246,51 @@ export class CatalogService {
   async adminProduct(id: string): Promise<AdminProductDto> {
     const p = await this.prisma.product.findUnique({
       where: { id },
-      include: { category: true, media: true, aliases: true },
+      include: ADMIN_INCLUDE,
     });
     if (!p) throw new AppError('NOT_FOUND', 'Không tìm thấy sản phẩm.');
-    return this.toAdmin(p);
+    return this.toAdmin(p, this.clock.now());
   }
 
-  private toAdmin(
-    p: Prisma.ProductGetPayload<{ include: { category: true; media: true; aliases: true } }>,
-  ): AdminProductDto {
+  /** Counters for the product list header cards. */
+  async adminSummary(): Promise<AdminProductSummaryDto> {
+    const [byStatus, withoutImage, outOfStock] = await Promise.all([
+      this.prisma.product.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.prisma.product.count({ where: { media: { none: {} } } }),
+      this.prisma.$queryRaw<{ n: number }[]>`
+        SELECT COUNT(*)::int AS n
+          FROM products p
+         WHERE p.status = 'ACTIVE'
+           AND COALESCE((
+                 SELECT SUM(b.on_hand - b.reserved - b.quarantined)
+                   FROM inventory_balances b
+                   JOIN product_variants v ON v.id = b.variant_id
+                  WHERE v.product_id = p.id), 0) <= 0`,
+    ]);
+    const n = (st: string) => byStatus.find((r) => r.status === st)?._count._all ?? 0;
+    const total = byStatus.reduce((a, r) => a + r._count._all, 0);
+    return {
+      total,
+      active: n('ACTIVE'),
+      draft: n('DRAFT'),
+      other: n('UNDER_REVIEW') + n('PAUSED') + n('ARCHIVED'),
+      outOfStock: outOfStock[0]?.n ?? 0,
+      withoutImage,
+    };
+  }
+
+  private toAdmin(p: AdminProductRow, now: Date): AdminProductDto {
+    let from: bigint | null = null;
+    let to: bigint | null = null;
+    let available = 0n;
+    for (const v of p.variants) {
+      const price = resolveUnitPrice(v.priceRules, v.minQty, now);
+      if (price !== null) {
+        if (from === null || price < from) from = price;
+        if (to === null || price > to) to = price;
+      }
+      for (const b of v.balances) available += b.onHand - b.reserved - b.quarantined;
+    }
     return {
       id: p.id,
       slug: p.slug,
@@ -252,13 +303,20 @@ export class CatalogService {
       originType: p.originType,
       status: p.status,
       category: { id: p.category.id, slug: p.category.slug, displayName: p.category.displayName },
-      media: p.media.map((m) => ({
-        id: m.id,
-        url: m.storageKey,
-        isIllustrative: m.isIllustrative,
-        verified: !!m.verifiedAt,
-      })),
+      media: [...p.media]
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime())
+        .map((m) => ({
+          id: m.id,
+          url: m.storageKey,
+          isIllustrative: m.isIllustrative,
+          verified: !!m.verifiedAt,
+          sortOrder: m.sortOrder,
+        })),
       aliases: p.aliases.map((a) => a.alias),
+      variantCount: p.variants.length,
+      priceFromVnd: from === null ? null : vndToJson(from),
+      priceToVnd: to === null ? null : vndToJson(to),
+      availableQty: Number(available < 0n ? 0n : available),
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     };

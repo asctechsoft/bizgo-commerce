@@ -1,12 +1,44 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Realm, RequirePermissions } from '../auth/decorators';
-import { AdminProductsQueryDto } from '../catalog/catalog.dto';
+import type { AuthContext } from '../auth/auth.types';
+import { CurrentAuth, Realm, RequestMeta, RequirePermissions } from '../auth/decorators';
+import {
+  AdminProductsQueryDto,
+  MediaOrderDto,
+  MediaUpdateDto,
+  ProductDaysQueryDto,
+  ProductStatusDto,
+  ProductUpdateDto,
+} from '../catalog/catalog.dto';
 import { CatalogService } from '../catalog/catalog.service';
+import { MEDIA_MAX_BYTES } from '../catalog/media.storage';
+import { ProductAdminService } from '../catalog/product-admin.service';
 import { AdminService } from './admin.service';
+
+type Meta = { ip: string | null; ua: string | null; requestId: string };
+interface UploadedImage {
+  buffer: Buffer;
+  size: number;
+}
 
 class AuditQueryDto {
   @ApiPropertyOptional({ description: 'Return rows with id < before (cursor)' })
@@ -27,12 +59,14 @@ class AuditQueryDto {
 
 /** Back-office (realm ADMIN). Every handler declares the permission it needs. */
 @ApiTags('Admin Catalog')
+@ApiBearerAuth()
 @Realm('ADMIN')
 @Controller('v1/admin')
 export class AdminController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly admin: AdminService,
+    private readonly productAdmin: ProductAdminService,
   ) {}
 
   @Get('categories')
@@ -49,10 +83,120 @@ export class AdminController {
     return this.catalog.adminProducts(q);
   }
 
+  @Get('products/summary')
+  @RequirePermissions('catalog:read:all')
+  @ApiOperation({ summary: 'Counters for the product list header' })
+  productsSummary() {
+    return this.catalog.adminSummary();
+  }
+
   @Get('products/:id')
   @RequirePermissions('catalog:read:all')
   product(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.catalog.adminProduct(id);
+  }
+
+  @Patch('products/:id')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Edit customer-facing name, note and category' })
+  async updateProduct(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ProductUpdateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    await this.productAdmin.update(a.userId, id, dto, m.requestId);
+    return this.catalog.adminProduct(id);
+  }
+
+  @Post('products/:id/status')
+  @HttpCode(200)
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Pause, resume, archive or restore a product' })
+  async productStatus(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ProductStatusDto,
+    @RequestMeta() m: Meta,
+  ) {
+    await this.productAdmin.setStatus(a.userId, id, dto.status, m.requestId);
+    return this.catalog.adminProduct(id);
+  }
+
+  @Get('products/:id/stats')
+  @RequirePermissions('catalog:read:all', 'order:read:all')
+  @ApiOperation({
+    summary: 'Revenue and units sold for one product (excludes test/cancelled orders)',
+  })
+  productStats(@Param('id', new ParseUUIDPipe()) id: string, @Query() q: ProductDaysQueryDto) {
+    return this.productAdmin.salesStats(id, q.days ?? 7);
+  }
+
+  @Get('products/:id/costs')
+  @RequirePermissions('catalog:read:all', 'cost:read')
+  @ApiOperation({ summary: 'Current supplier cost per SKU (cost:read only)' })
+  productCosts(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.productAdmin.costs(id);
+  }
+
+  @Get('products/:id/history')
+  @RequirePermissions('catalog:read:all')
+  @ApiOperation({ summary: 'Change history of the product and its SKUs (whitelisted fields)' })
+  productHistory(@Param('id', new ParseUUIDPipe()) id: string, @Query() q: AuditQueryDto) {
+    return this.productAdmin.history(id, q.limit ?? 30);
+  }
+
+  @Post('products/:id/media')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Upload a product image (JPEG/PNG/WebP, max 5 MB, max 8 per product)' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MEDIA_MAX_BYTES, files: 1 } }))
+  addMedia(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UploadedFile() file: UploadedImage | undefined,
+    @RequestMeta() m: Meta,
+  ) {
+    if (!file) throw new BadRequestException({ message: 'Thiếu tệp ảnh (trường "file").' });
+    return this.productAdmin.addMedia(a.userId, id, file.buffer, m.requestId);
+  }
+
+  @Put('products/:id/media/order')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Set image order; the first image is the primary one' })
+  reorderMedia(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: MediaOrderDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.productAdmin.reorderMedia(a.userId, id, dto.ids, m.requestId);
+  }
+
+  @Patch('products/:id/media/:mediaId')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Mark an image illustrative / verified real photo' })
+  updateMedia(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('mediaId', new ParseUUIDPipe()) mediaId: string,
+    @Body() dto: MediaUpdateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.productAdmin.updateMedia(a.userId, id, mediaId, dto, m.requestId);
+  }
+
+  @Delete('products/:id/media/:mediaId')
+  @HttpCode(200)
+  @RequirePermissions('catalog:write')
+  async removeMedia(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('mediaId', new ParseUUIDPipe()) mediaId: string,
+    @RequestMeta() m: Meta,
+  ) {
+    await this.productAdmin.removeMedia(a.userId, id, mediaId, m.requestId);
+    return { removed: true };
   }
 
   @ApiTags('Admin System')

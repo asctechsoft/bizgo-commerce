@@ -9,12 +9,14 @@ import { Button, EmptyState, Loader } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
 import { formatVnd, newIdempotencyKey } from '@/lib/format';
 import { useLoad } from '@/lib/use-load';
+import { useNotify } from '@/lib/use-notify';
 import { AddressForm } from './AddressForm';
 import { ApiErrorBox } from './ApiErrorBox';
 
 export function CheckoutView() {
   const t = useTranslations('checkout');
   const router = useRouter();
+  const notify = useNotify();
   const addresses = useLoad(() => browserApi().addresses.list());
   const [addressId, setAddressId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -66,6 +68,7 @@ export function CheckoutView() {
         idemKey.current,
       );
       // Success is shown ONLY because the API answered 2xx with a persisted order.
+      notify.ok('orderPlaced');
       router.push(`/dat-hang-thanh-cong?order=${encodeURIComponent(order.id)}`);
     } catch (e) {
       if (e instanceof NetworkError) {
@@ -78,6 +81,7 @@ export function CheckoutView() {
         }
       }
       setPlaceError(e);
+      notify.fail(e);
       setPlacing(false);
     }
   }

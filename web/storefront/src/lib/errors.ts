@@ -42,3 +42,14 @@ export function errorKey(e: unknown): { key: string; requestId?: string } {
 export function isUnauthenticated(e: unknown): boolean {
   return e instanceof ApiError && e.status === 401;
 }
+
+/**
+ * The API writes validation messages in Vietnamese ("Email không hợp lệ.", "Mật khẩu phải có ít nhất 10 ký tự.").
+ * They are specific, so show them instead of the generic "please check your input".
+ */
+export function serverMessage(e: unknown): string | null {
+  if (e instanceof ApiError && e.code === 'VALIDATION_ERROR' && e.body.message) {
+    return e.body.message;
+  }
+  return null;
+}

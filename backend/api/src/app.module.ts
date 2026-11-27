@@ -19,12 +19,15 @@ import {
 } from './commerce/commerce.controllers';
 import { InventoryService } from './commerce/inventory.service';
 import { OrderEventsService } from './commerce/order-events.service';
+import { DashboardService } from './commerce/dashboard.service';
 import { OrdersService } from './commerce/orders.service';
 import { SupportService } from './commerce/support.service';
 import { QuoteService } from './commerce/quote.service';
 import { SettingsService } from './commerce/settings.service';
 import { VariantsAdminService } from './commerce/variants-admin.service';
-import { CatalogController } from './catalog/catalog.controller';
+import { CatalogController, MediaController } from './catalog/catalog.controller';
+import { MediaStorage } from './catalog/media.storage';
+import { ProductAdminService } from './catalog/product-admin.service';
 import { AdminContentController, PublicContentController } from './content/content.controller';
 import { ContentService } from './content/content.service';
 import { CatalogService } from './catalog/catalog.service';
@@ -45,6 +48,7 @@ export class AppModule implements NestModule {
       controllers: [
         HealthController,
         CatalogController,
+        MediaController,
         MeController,
         AdminController,
         CartController,
@@ -58,6 +62,8 @@ export class AppModule implements NestModule {
       providers: [
         { provide: APP_CONFIG, useValue: config },
         CatalogService,
+        MediaStorage,
+        ProductAdminService,
         MeService,
         AdminService,
         SettingsService,
@@ -65,6 +71,7 @@ export class AppModule implements NestModule {
         QuoteService,
         CartService,
         OrdersService,
+        DashboardService,
         OrderEventsService,
         SupportService,
         VariantsAdminService,

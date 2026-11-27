@@ -11,6 +11,7 @@ import { formatDateTime, formatVnd, newIdempotencyKey } from '@/lib/format';
 import { buildSteps, type Step } from '@/lib/order-flow';
 import { useLive } from '@/lib/use-live';
 import { useLoad } from '@/lib/use-load';
+import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 import { CART_CHANGED } from './HeaderTools';
 
@@ -83,6 +84,7 @@ function LiveBadge({ live }: { live: boolean }) {
 /** Reorder shared by list + detail: adds lines to the cart and reports what was skipped. */
 function useReorder() {
   const t = useTranslations('orders');
+  const notify = useNotify();
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -93,6 +95,7 @@ function useReorder() {
     try {
       const r = await browserApi().orders.reorder(id, newIdempotencyKey());
       window.dispatchEvent(new Event(CART_CHANGED));
+      if (r.added > 0) notify.ok('reordered');
       setNote({
         ok: r.skipped.length === 0,
         text:
@@ -103,6 +106,7 @@ function useReorder() {
       });
     } catch (e) {
       setError(e);
+      notify.fail(e);
     } finally {
       setBusy(null);
     }
@@ -403,6 +407,7 @@ export function OrderDetailView({ id }: { id: string }) {
   const t = useTranslations('orders');
   const label = useLabels();
   const reorder = useReorder();
+  const notify = useNotify();
   const [o, setO] = useState<OrderDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [flash, setFlash] = useState(false);
@@ -440,9 +445,11 @@ export function OrderDetailView({ id }: { id: string }) {
       await browserApi().orders.cancel(id, key.current, reason);
       key.current = null;
       setCancelOpen(false);
+      notify.ok('orderCancelled');
       await load();
     } catch (e) {
       setActionError(e);
+      notify.fail(e);
       key.current = null;
     } finally {
       setBusy(false);

@@ -17,6 +17,8 @@ const schema = z.object({
   /** 32 random bytes, hex or base64, used for AES-256-GCM of MFA secrets. */
   MFA_ENCRYPTION_KEY: z.string().min(32),
   COOKIE_DOMAIN: z.string().optional(),
+  /** Directory for uploaded product images (local-disk driver; S3 driver is pending, ADR-0012/0017). */
+  MEDIA_DIR: z.string().optional(),
   DEV_OTP_CONSOLE: bool,
   SEED_TEST_FIXTURES: bool,
   NEXT_PUBLIC_DEMO_FIXTURES: bool,
@@ -66,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (cfg.CORS_ORIGINS.includes('*') || cfg.CORS_ORIGINS.length === 0) {
       problems.push('CORS_ORIGINS must be an explicit allow-list');
     }
+    if (cfg.APP_ENV === 'production' && !cfg.MEDIA_DIR) problems.push('MEDIA_DIR is required');
     if (cfg.PRISMA_SKIP_CONNECT) problems.push('PRISMA_SKIP_CONNECT must be false');
     if (cfg.RATE_LIMIT_IP_MULTIPLIER !== 1) problems.push('RATE_LIMIT_IP_MULTIPLIER must be 1');
     if (WEAK_SECRETS.has(cfg.APP_SECRET.toLowerCase()))

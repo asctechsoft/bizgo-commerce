@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Field, SelectInput, TextInput } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
+import { useNotify } from '@/lib/use-notify';
+import { isEmail } from '@/lib/validate';
 import { ApiErrorBox } from './ApiErrorBox';
 
 const BUSINESS_TYPES = [
@@ -23,7 +25,6 @@ const TOPICS = [
   'OTHER',
 ] as const;
 const PHONE_RE = /^(\+?84|0)[\s.-]?\d{2,3}[\s.-]?\d{3}[\s.-]?\d{3,4}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEXTAREA =
   'min-h-[96px] w-full rounded-control border border-line bg-white px-3 py-2 text-[14px] text-ink placeholder:text-muted aria-[invalid=true]:border-danger';
 
@@ -33,6 +34,7 @@ const TEXTAREA =
  */
 export function InquiryForm({ kind }: { kind: 'QUOTE' | 'CONTACT' }) {
   const t = useTranslations('inquiry');
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -53,14 +55,17 @@ export function InquiryForm({ kind }: { kind: 'QUOTE' | 'CONTACT' }) {
       if (!v('province')) p.province = t('required');
     } else {
       if (!v('email')) p.email = t('required');
-      else if (!EMAIL_RE.test(v('email'))) p.email = t('emailInvalid');
+      else if (!isEmail(v('email'))) p.email = t('emailInvalid');
       if (!v('topic')) p.topic = t('required');
     }
     if (!v('message')) p.message = t('required');
     else if (v('message').length < 10) p.message = t('messageShort');
     if (f.get('consent') !== 'on') p.consent = t('consentRequired');
     setErrors(p);
-    if (Object.keys(p).length) return;
+    if (Object.keys(p).length) {
+      notify.invalid();
+      return;
+    }
     setBusy(true);
     setApiError(null);
     try {
@@ -77,8 +82,10 @@ export function InquiryForm({ kind }: { kind: 'QUOTE' | 'CONTACT' }) {
       });
       form.reset();
       setDone(true);
+      notify.ok('inquirySent');
     } catch (err) {
       setApiError(err);
+      notify.fail(err);
     } finally {
       setBusy(false);
     }

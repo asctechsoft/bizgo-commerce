@@ -13,3 +13,4 @@ test-results/
 .embedded-pg/
 *.tsbuildinfo
 stack.log
+.media-data/

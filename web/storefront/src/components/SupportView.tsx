@@ -8,6 +8,7 @@ import type { OrderDetail, SupportRequest, SupportType } from '@bizgo/contracts'
 import { browserApi } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
+import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 
 const TYPES: SupportType[] = ['WRONG_ITEM', 'MISSING_ITEM', 'DAMAGED', 'RETURN_EXCHANGE', 'OTHER'];
@@ -30,6 +31,7 @@ export function SupportView({ id }: { id: string }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const notify = useNotify();
   const [actionError, setActionError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
@@ -66,9 +68,11 @@ export function SupportView({ id }: { id: string }) {
       setDesc('');
       setPicked([]);
       setSent(true);
+      notify.ok('supportCreated');
       await load();
     } catch (e2) {
       setActionError(e2);
+      notify.fail(e2);
     } finally {
       setBusy(false);
     }
@@ -195,6 +199,7 @@ function Thread({
   onChanged: () => Promise<void>;
 }) {
   const t = useTranslations('support');
+  const notify = useNotify();
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -206,9 +211,11 @@ function Thread({
     try {
       await browserApi().orders.support.reply(request.id, body.trim());
       setBody('');
+      notify.ok('supportReplied');
       await onChanged();
     } catch (e2) {
       setError(e2);
+      notify.fail(e2);
     } finally {
       setBusy(false);
     }

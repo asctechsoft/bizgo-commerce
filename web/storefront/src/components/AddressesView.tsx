@@ -5,12 +5,14 @@ import { useTranslations } from 'next-intl';
 import { Button, EmptyState, Loader } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
+import { useNotify } from '@/lib/use-notify';
 import { AddressForm } from './AddressForm';
 import { ApiErrorBox } from './ApiErrorBox';
 
 export function AddressesView() {
   const t = useTranslations('address');
   const list = useLoad(() => browserApi().addresses.list());
+  const notify = useNotify();
   const [error, setError] = useState<unknown>(null);
 
   async function remove(id: string) {
@@ -18,8 +20,10 @@ export function AddressesView() {
     try {
       await browserApi().addresses.remove(id);
       list.reload();
+      notify.ok('addressRemoved');
     } catch (e) {
       setError(e);
+      notify.fail(e);
     }
   }
 
@@ -50,7 +54,12 @@ export function AddressesView() {
           </ul>
         )}
       </div>
-      <AddressForm onCreated={() => list.reload()} />
+      <AddressForm
+        onCreated={() => {
+          list.reload();
+          notify.ok('addressAdded');
+        }}
+      />
     </div>
   );
 }

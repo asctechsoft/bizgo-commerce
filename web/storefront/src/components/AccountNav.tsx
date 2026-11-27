@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { browserApi } from '@/lib/api';
+import { useNotify } from '@/lib/use-notify';
 import { CART_CHANGED } from './HeaderTools';
 
 const ITEMS = [
@@ -15,6 +16,7 @@ const ITEMS = [
 /** Prototype `.account-nav`: sidebar on desktop, horizontal strip on phones. */
 export function AccountNav() {
   const t = useTranslations('account.nav');
+  const notify = useNotify();
   const pathname = usePathname();
   const router = useRouter();
   const item = 'block whitespace-nowrap rounded-[10px] px-3 py-3 text-left text-[12px]';
@@ -42,6 +44,9 @@ export function AccountNav() {
         onClick={async () => {
           try {
             await browserApi().auth.logout();
+            notify.ok('logoutOk');
+          } catch (e) {
+            notify.fail(e);
           } finally {
             window.dispatchEvent(new Event(CART_CHANGED));
             router.push('/dang-nhap');

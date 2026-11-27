@@ -36,11 +36,36 @@ module.exports = {
           '50%': { transform: 'scale(1.06)' },
         },
         'bg-orbit': { to: { transform: 'rotate(360deg)' } },
+        // Chat panel: grows out of the corner button.
+        'bg-chat-open': {
+          '0%': { transform: 'translateY(14px) scale(0.86)', opacity: '0' },
+          '100%': { transform: 'translateY(0) scale(1)', opacity: '1' },
+        },
+        // Greeting bubble: shoots out from the agent with a small overshoot.
+        'bg-bubble': {
+          '0%': { transform: 'scale(0.3) translateX(24px)', opacity: '0' },
+          '65%': { transform: 'scale(1.05) translateX(0)', opacity: '1' },
+          '100%': { transform: 'scale(1) translateX(0)', opacity: '1' },
+        },
+        // List rows / messages: slide up and fade in (delay set per item).
+        'bg-rise': {
+          '0%': { transform: 'translateY(12px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)', opacity: '1' },
+        },
+        // Typing indicator dots.
+        'bg-dot': {
+          '0%, 80%, 100%': { transform: 'translateY(0)', opacity: '0.4' },
+          '40%': { transform: 'translateY(-4px)', opacity: '1' },
+        },
       },
       animation: {
         'bg-pop': 'bg-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both',
         'bg-breathe': 'bg-breathe 2s ease-in-out 0.7s infinite',
         'bg-orbit': 'bg-orbit 1.1s linear infinite',
+        'bg-chat-open': 'bg-chat-open 0.32s cubic-bezier(0.22, 1, 0.36, 1) both',
+        'bg-bubble': 'bg-bubble 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both',
+        'bg-rise': 'bg-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both',
+        'bg-dot': 'bg-dot 1s ease-in-out infinite',
       },
       minHeight: { tap: '44px' },
       minWidth: { tap: '44px' },

@@ -7,6 +7,7 @@ import { Badge, EmptyState, Loader } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
+import { useNotify } from '@/lib/use-notify';
 
 const KINDS: InquiryKind[] = ['QUOTE', 'CONTACT', 'NEWSLETTER'];
 const STATUSES: InquiryStatus[] = ['NEW', 'IN_PROGRESS', 'DONE', 'SPAM'];
@@ -15,6 +16,7 @@ const dt = (iso: string) => new Date(iso).toLocaleString('vi-VN');
 function Inbox() {
   const t = useTranslations('inquiries');
   const { api } = useBackoffice();
+  const notify = useNotify();
   const [kind, setKind] = useState<InquiryKind | ''>('');
   const [status, setStatus] = useState<InquiryStatus | ''>('');
   const [rows, setRows] = useState<AdminInquiry[] | null>(null);
@@ -42,9 +44,11 @@ function Inbox() {
     setActionError(null);
     try {
       await api.admin.inquiries.setStatus(id, next);
+      notify.ok('inquiryStatus');
       await load();
     } catch (e) {
       setActionError(e);
+      notify.fail(e);
     }
   }
 

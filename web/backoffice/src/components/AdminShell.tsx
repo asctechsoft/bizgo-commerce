@@ -2,62 +2,202 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@bizgo/ui-web';
+import { useLive } from '@/lib/use-live';
 import { useBackoffice } from './AuthGate';
+import { NavIcon, type NavIconName } from './NavIcons';
 
-const NAV = [
-  { href: '/admin', key: 'dashboard', exact: true },
-  { href: '/admin/catalog/products', key: 'products' },
-  { href: '/admin/orders', key: 'orders' },
-  { href: '/admin/inventory', key: 'inventory' },
-  { href: '/admin/support', key: 'support' },
-  { href: '/admin/inquiries', key: 'inquiries' },
-  { href: '/admin/content', key: 'content' },
-] as const;
+interface NavItem {
+  key: string;
+  icon: NavIconName;
+  /** Missing href = the screen is not built yet: shown dimmed with a "Sắp có" tag, never a dead link. */
+  href?: string;
+  exact?: boolean;
+  badge?: 'pendingOrders';
+}
+interface NavGroup {
+  key: string;
+  items: NavItem[];
+}
+
+const NAV: NavGroup[] = [
+  {
+    key: 'overview',
+    items: [{ key: 'dashboard', icon: 'dashboard', href: '/admin', exact: true }],
+  },
+  {
+    key: 'sales',
+    items: [
+      { key: 'products', icon: 'box', href: '/admin/catalog/products' },
+      { key: 'categories', icon: 'tag' },
+      { key: 'orders', icon: 'cart', href: '/admin/orders', badge: 'pendingOrders' },
+      { key: 'shipping', icon: 'truck' },
+      { key: 'wholesalePricing', icon: 'percent' },
+      { key: 'channels', icon: 'store' },
+    ],
+  },
+  {
+    key: 'customers',
+    items: [
+      { key: 'customers', icon: 'users' },
+      { key: 'agents', icon: 'handshake' },
+      { key: 'quotes', icon: 'file', href: '/admin/inquiries' },
+      { key: 'support', icon: 'headset', href: '/admin/support' },
+    ],
+  },
+  {
+    key: 'finance',
+    items: [
+      { key: 'payments', icon: 'wallet' },
+      { key: 'revenue', icon: 'chart' },
+      { key: 'reports', icon: 'bars' },
+    ],
+  },
+  {
+    key: 'system',
+    items: [
+      { key: 'accounts', icon: 'shield' },
+      { key: 'settings', icon: 'gear' },
+    ],
+  },
+];
+
+/** Orders waiting for staff to confirm. Hidden when the role may not read orders or the call fails. */
+function usePendingOrders(): number | null {
+  const { api } = useBackoffice();
+  const pathname = usePathname();
+  const [n, setN] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
+  useLive(() => setTick((x) => x + 1));
+  useEffect(() => {
+    let alive = true;
+    api.admin.orders.summary().then(
+      (s) => alive && setN(s.pending),
+      () => alive && setN(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, pathname, tick]);
+  return n;
+}
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const pathname = usePathname();
   const { session, logout } = useBackoffice();
+  const pending = usePendingOrders();
+
+  const isActive = (i: NavItem) =>
+    !!i.href && (i.exact ? pathname === i.href : pathname.startsWith(i.href));
+  const badgeOf = (i: NavItem) => (i.badge === 'pendingOrders' && pending ? pending : null);
+
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[230px_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[256px_1fr]">
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-2"
       >
         {t('common.skip')}
       </a>
-      <aside className="border-b border-line bg-green-deep text-white md:min-h-screen md:border-b-0 md:border-r">
+      <aside className="border-b border-line bg-green-deep text-white md:sticky md:top-0 md:flex md:h-screen md:flex-col md:border-b-0 md:border-r">
         <div className="flex items-center justify-between gap-3 px-4 py-3 md:block md:py-5">
           <p className="m-0 text-[15px] font-extrabold">{t('brand.admin')}</p>
           <p className="m-0 hidden text-xs text-[#bfe3c9] md:mt-1 md:block">
             {session.user.displayName}
           </p>
         </div>
+
+        {/* phones/tablets: one scrolling row with the screens that exist */}
+        <nav aria-label={t('nav.aria')} className="flex gap-1 overflow-x-auto px-2 pb-2 md:hidden">
+          {NAV.flatMap((g) => g.items)
+            .filter((i) => i.href)
+            .map((i) => {
+              const active = isActive(i);
+              const badge = badgeOf(i);
+              return (
+                <Link
+                  key={i.key}
+                  href={i.href as string}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-tap items-center gap-2 whitespace-nowrap rounded-control px-3 text-[13px] font-semibold ${active ? 'bg-green-mint text-green' : 'text-white hover:bg-[#1b6b3c]'}`}
+                >
+                  {t(`nav.${i.key}`)}
+                  {badge ? (
+                    <span className="rounded-full bg-[#fbd5d1] px-1.5 text-[11px] font-bold text-danger">
+                      {badge}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+        </nav>
+
+        {/* desktop: grouped menu */}
         <nav
           aria-label={t('nav.aria')}
-          className="flex gap-1 overflow-x-auto px-2 pb-2 md:block md:px-3"
+          className="hidden min-h-0 flex-1 overflow-y-auto px-3 pb-3 md:block"
         >
-          {NAV.map((n) => {
-            const active = 'exact' in n ? pathname === n.href : pathname.startsWith(n.href);
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-tap items-center whitespace-nowrap rounded-control px-3 text-[13px] font-semibold md:mb-1 ${active ? 'bg-white text-green' : 'text-white hover:bg-[#1b6b3c]'}`}
+          {NAV.map((g, gi) => (
+            <div
+              key={g.key}
+              className={gi === 0 ? 'pt-1' : 'mt-3 border-t border-[#ffffff26] pt-3'}
+            >
+              <p
+                id={`nav-g-${g.key}`}
+                className="m-0 mb-1 px-3 text-[11px] font-extrabold uppercase tracking-[0.6px] text-[#9fcfae]"
               >
-                {t(`nav.${n.key}`)}
-              </Link>
-            );
-          })}
-          <span className="hidden min-h-tap items-center px-3 text-[12px] text-[#9fcfae] md:flex">
-            {t('nav.categories')} · {t('nav.comingSoon')}
-          </span>
+                {t(`nav.group_${g.key}`)}
+              </p>
+              <ul aria-labelledby={`nav-g-${g.key}`} className="m-0 list-none p-0">
+                {g.items.map((i) => {
+                  const active = isActive(i);
+                  const badge = badgeOf(i);
+                  const body = (
+                    <>
+                      <NavIcon name={i.icon} className="h-5 w-5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{t(`nav.${i.key}`)}</span>
+                      {badge ? (
+                        <span
+                          aria-label={t('nav.pendingBadge', { n: badge })}
+                          className="rounded-full bg-[#fbd5d1] px-2 py-0.5 text-[12px] font-extrabold text-danger"
+                        >
+                          {badge}
+                        </span>
+                      ) : null}
+                      {!i.href ? <span className="sr-only">({t('nav.comingSoon')})</span> : null}
+                    </>
+                  );
+                  return (
+                    <li key={i.key}>
+                      {i.href ? (
+                        <Link
+                          href={i.href}
+                          aria-current={active ? 'page' : undefined}
+                          className={`flex min-h-tap items-center gap-3 rounded-control px-3 text-[14px] font-semibold ${active ? 'bg-green-mint text-green' : 'text-white hover:bg-[#1b6b3c]'}`}
+                        >
+                          {body}
+                        </Link>
+                      ) : (
+                        <span
+                          aria-disabled="true"
+                          title={t('nav.comingSoon')}
+                          className="flex min-h-tap cursor-not-allowed items-center gap-3 rounded-control px-3 text-[14px] font-semibold text-[#8fbf9f]"
+                        >
+                          {body}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
-        <div className="hidden px-3 pb-4 md:block">
+
+        <div className="hidden border-t border-[#ffffff26] px-3 py-3 md:block">
           <Button variant="ghost" className="w-full" onClick={() => void logout()}>
             {t('common.logout')}
           </Button>

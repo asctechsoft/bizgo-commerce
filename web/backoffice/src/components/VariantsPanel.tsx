@@ -6,6 +6,7 @@ import type { AdminVariant, GateItem } from '@bizgo/contracts';
 import { Badge, Button, Field, SelectInput, TextInput } from '@bizgo/ui-web';
 import { ActionError } from './ActionError';
 import { useBackoffice } from './AuthGate';
+import { useNotify } from '@/lib/use-notify';
 
 const STORAGE = ['DRY', 'AMBIENT', 'CHILLED', 'FROZEN', 'FRAGILE'] as const;
 
@@ -17,33 +18,43 @@ function intOrUndef(v: FormDataEntryValue | null): number | undefined {
 function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
   const t = useTranslations('variants');
   const { api } = useBackoffice();
+  const notify = useNotify();
   const [gate, setGate] = useState<{ ready: boolean; items: GateItem[] } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState<(() => Promise<void>) | null>(null);
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const run = useCallback(async (fn: () => Promise<unknown>, after?: () => void) => {
-    const attempt = async () => {
-      setBusy(true);
-      setError(null);
-      setOk(false);
-      try {
-        await fn();
-        setOk(true);
-        after?.();
-      } catch (e) {
-        setError(e);
-      } finally {
-        setBusy(false);
-      }
-    };
-    setRetry(() => attempt);
-    await attempt();
-  }, []);
+  const run = useCallback(
+    async (fn: () => Promise<unknown>, after?: () => void, done?: string) => {
+      const attempt = async () => {
+        setBusy(true);
+        setError(null);
+        setOk(false);
+        try {
+          await fn();
+          setOk(true);
+          if (done) notify.ok(done);
+          after?.();
+        } catch (e) {
+          setError(e);
+          notify.fail(e);
+        } finally {
+          setBusy(false);
+        }
+      };
+      setRetry(() => attempt);
+      await attempt();
+    },
+    [notify],
+  );
 
   async function checkGate() {
-    await run(async () => setGate(await api.admin.variants.readiness(v.id)));
+    await run(
+      async () => setGate(await api.admin.variants.readiness(v.id)),
+      undefined,
+      'readinessChecked',
+    );
   }
 
   function money(field: 'price' | 'cost') {
@@ -65,6 +76,7 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
           form.reset();
           setGate(null);
         },
+        field === 'price' ? 'variantPrice' : 'variantCost',
       );
     };
   }
@@ -89,6 +101,7 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
               void run(
                 () => api.admin.variants.publish(v.id),
                 () => reload(),
+                'variantPublished',
               )
             }
           >
@@ -137,6 +150,7 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
 export function VariantsPanel({ productId }: { productId: string }) {
   const t = useTranslations('variants');
   const { api } = useBackoffice();
+  const notify = useNotify();
   const [items, setItems] = useState<AdminVariant[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [open, setOpen] = useState(false);
@@ -175,9 +189,11 @@ export function VariantsPanel({ productId }: { productId: string }) {
         ...(responsibleEntity ? { responsibleEntity } : {}),
       });
       setOpen(false);
+      notify.ok('variantCreated');
       load();
     } catch (e2) {
       setCreateError(e2);
+      notify.fail(e2);
     } finally {
       setBusy(false);
     }

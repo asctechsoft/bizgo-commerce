@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ADMIN_ORDER_TABS,
   CUSTOMER_CANCEL_REASONS,
   ORDER_GROUPS,
   SUPPORT_STATUSES,
@@ -96,6 +97,71 @@ export class OrdersQueryDto {
   @IsOptional()
   @IsIn(ORDER_GROUPS as unknown as string[])
   group?: string;
+  @ApiPropertyOptional({ enum: ['newest', 'oldest'] })
+  @IsOptional()
+  @IsIn(['newest', 'oldest'])
+  sort?: string;
+}
+
+export const ADMIN_ORDER_STATUSES = [
+  'PENDING_CONFIRMATION',
+  'CONFIRMED',
+  'ON_HOLD',
+  'CANCEL_REQUESTED',
+  'CANCELLED',
+  'PACKING',
+  'READY_TO_SHIP',
+  'PARTIALLY_SHIPPED',
+  'SHIPPED',
+  'DELIVERED',
+  'COMPLETED',
+  'RETURN_REQUESTED',
+  'RETURNED',
+  'FAILED',
+] as const;
+export const ADMIN_PAYMENT_FILTERS = ['COD', 'BANK_TRANSFER', 'PAID', 'UNPAID'] as const;
+
+/** Back-office order list: tab (stage), fine status, payment, Vietnamese calendar-day range, text search. */
+export class AdminOrdersQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }) => int(value))
+  @IsInt()
+  @Min(1)
+  @Max(10_000)
+  page?: number;
+  @ApiPropertyOptional({ maximum: 100 })
+  @IsOptional()
+  @Transform(({ value }) => int(value))
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+  @ApiPropertyOptional({ enum: ADMIN_ORDER_TABS })
+  @IsOptional()
+  @IsIn(ADMIN_ORDER_TABS as unknown as string[])
+  tab?: string;
+  @ApiPropertyOptional({ enum: ADMIN_ORDER_STATUSES })
+  @IsOptional()
+  @IsIn(ADMIN_ORDER_STATUSES as unknown as string[])
+  status?: string;
+  @ApiPropertyOptional({ enum: ADMIN_PAYMENT_FILTERS })
+  @IsOptional()
+  @IsIn(ADMIN_PAYMENT_FILTERS as unknown as string[])
+  payment?: string;
+  @ApiPropertyOptional({ description: 'First day (YYYY-MM-DD, Vietnam time), inclusive' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from?: string;
+  @ApiPropertyOptional({ description: 'Last day (YYYY-MM-DD, Vietnam time), inclusive' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to?: string;
+  @ApiPropertyOptional({ description: 'Order number, customer name or (with pii:read) phone' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
   @ApiPropertyOptional({ enum: ['newest', 'oldest'] })
   @IsOptional()
   @IsIn(['newest', 'oldest'])
@@ -231,5 +297,23 @@ export class SupportQueryDto {
   @IsInt()
   @Min(1)
   @Max(100)
+  limit?: number;
+}
+
+export class DashboardQueryDto {
+  @ApiPropertyOptional({ default: 7, minimum: 1, maximum: 31, description: 'Window in days' })
+  @IsOptional()
+  @Transform(({ value }) => int(value))
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  days?: number;
+
+  @ApiPropertyOptional({ default: 5, minimum: 1, maximum: 10 })
+  @IsOptional()
+  @Transform(({ value }) => int(value))
+  @IsInt()
+  @Min(1)
+  @Max(10)
   limit?: number;
 }

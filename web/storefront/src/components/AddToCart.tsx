@@ -8,6 +8,7 @@ import type { PublicVariant } from '@bizgo/contracts';
 import { browserApi } from '@/lib/api';
 import { formatVnd } from '@/lib/format';
 import { isUnauthenticated } from '@/lib/errors';
+import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 import { CART_CHANGED } from './HeaderTools';
 
@@ -40,6 +41,8 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
     setDone(false);
   }
 
+  const notify = useNotify();
+
   async function add() {
     setBusy(true);
     setError(null);
@@ -47,9 +50,11 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
     try {
       await browserApi().cart.add(variant!.id, qty);
       setDone(true);
+      notify.ok('cartAdded');
       window.dispatchEvent(new Event(CART_CHANGED));
     } catch (e) {
       setError(e);
+      notify.fail(e);
     } finally {
       setBusy(false);
     }

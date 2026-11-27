@@ -13,3 +13,32 @@
     background: #f7faf6;
   }
 }
+
+/* Printing a quick-view panel or a detail page: only the marked area is output. */
+@media print {
+  /* only when a print area exists: any other page prints normally */
+  body:has([data-print-area]) * {
+    visibility: hidden;
+  }
+  [data-print-area],
+  [data-print-area] * {
+    visibility: visible;
+  }
+  [data-print-area] {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+  [data-print-scroll] {
+    overflow: visible !important;
+  }
+  [data-no-print] {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}

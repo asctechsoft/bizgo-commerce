@@ -135,6 +135,30 @@
         ]
       }
     },
+    "/v1/media/{file}": {
+      "get": {
+        "operationId": "MediaController_file",
+        "parameters": [
+          {
+            "name": "file",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Serve an uploaded product image by content hash",
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "MeController_profile",
@@ -319,6 +343,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "All categories incl. non-public",
         "tags": [
           "Admin Catalog"
@@ -390,6 +419,7 @@
                 "name",
                 "-name",
                 "newest",
+                "updated",
                 "source_index",
                 "status"
               ]
@@ -401,7 +431,32 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "All products in every status (82 DRAFT at start)",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/summary": {
+      "get": {
+        "operationId": "AdminController_productsSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Counters for the product list header",
         "tags": [
           "Admin Catalog"
         ]
@@ -425,6 +480,352 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_updateProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Edit customer-facing name, note and category",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/status": {
+      "post": {
+        "operationId": "AdminController_productStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pause, resume, archive or restore a product",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/stats": {
+      "get": {
+        "operationId": "AdminController_productStats",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 31,
+              "default": 7,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revenue and units sold for one product (excludes test/cancelled orders)",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/costs": {
+      "get": {
+        "operationId": "AdminController_productCosts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Current supplier cost per SKU (cost:read only)",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/history": {
+      "get": {
+        "operationId": "AdminController_productHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "Return rows with id < before (cursor)",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change history of the product and its SKUs (whitelisted fields)",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/media": {
+      "post": {
+        "operationId": "AdminController_addMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload a product image (JPEG/PNG/WebP, max 5 MB, max 8 per product)",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/media/order": {
+      "put": {
+        "operationId": "AdminController_reorderMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set image order; the first image is the primary one",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/media/{mediaId}": {
+      "patch": {
+        "operationId": "AdminController_updateMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark an image illustrative / verified real photo",
+        "tags": [
+          "Admin Catalog"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminController_removeMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
           "Admin Catalog"
         ]
@@ -459,6 +860,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Audit log (cursor pagination, newest first)",
         "tags": [
           "Admin Catalog",
@@ -475,6 +881,11 @@
             "description": ""
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "summary": "Staff users (PII-minimal list)",
         "tags": [
           "Admin Catalog",
@@ -987,6 +1398,92 @@
         ]
       }
     },
+    "/v1/admin/dashboard/sales": {
+      "get": {
+        "operationId": "AdminCommerceController_dashboardSales",
+        "parameters": [
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "Window in days",
+            "schema": {
+              "minimum": 1,
+              "maximum": 31,
+              "default": 7,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/dashboard/top-products": {
+      "get": {
+        "operationId": "AdminCommerceController_dashboardTopProducts",
+        "parameters": [
+          {
+            "name": "days",
+            "required": false,
+            "in": "query",
+            "description": "Window in days",
+            "schema": {
+              "minimum": 1,
+              "maximum": 31,
+              "default": 7,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
     "/v1/admin/variants": {
       "post": {
         "operationId": "AdminCommerceController_createVariant",
@@ -1288,7 +1785,24 @@
             "required": false,
             "in": "query",
             "schema": {
+              "maximum": 100,
               "type": "number"
+            }
+          },
+          {
+            "name": "tab",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "processing",
+                "shipping",
+                "delivered",
+                "cancelled",
+                "other"
+              ]
             }
           },
           {
@@ -1296,24 +1810,64 @@
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "PENDING_CONFIRMATION",
+                "CONFIRMED",
+                "ON_HOLD",
+                "CANCEL_REQUESTED",
+                "CANCELLED",
+                "PACKING",
+                "READY_TO_SHIP",
+                "PARTIALLY_SHIPPED",
+                "SHIPPED",
+                "DELIVERED",
+                "COMPLETED",
+                "RETURN_REQUESTED",
+                "RETURNED",
+                "FAILED"
+              ]
             }
           },
           {
-            "name": "group",
+            "name": "payment",
             "required": false,
             "in": "query",
             "schema": {
               "type": "string",
               "enum": [
-                "pending",
-                "confirmed",
-                "preparing",
-                "shipping",
-                "delivered",
-                "cancelled",
-                "other"
+                "COD",
+                "BANK_TRANSFER",
+                "PAID",
+                "UNPAID"
               ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day (YYYY-MM-DD, Vietnam time), inclusive",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (YYYY-MM-DD, Vietnam time), inclusive",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Order number, customer name or (with pii:read) phone",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -1339,6 +1893,27 @@
             "bearer": []
           }
         ],
+        "summary": "Back-office order list (tab, status, payment, date range, search)",
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/orders/summary": {
+      "get": {
+        "operationId": "AdminCommerceController_ordersSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Order counters per back-office tab + 7-day growth",
         "tags": [
           "Admin Commerce"
         ]
@@ -2931,6 +3506,64 @@
           },
           "isDefault": {
             "type": "boolean"
+          }
+        }
+      },
+      "ProductUpdateDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "description": "Customer-facing name"
+          },
+          "displayNote": {
+            "type": "string",
+            "description": "Customer-facing note (may be empty)"
+          }
+        }
+      },
+      "ProductStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "PAUSED",
+              "ARCHIVED"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "MediaOrderDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "Every media id of the product, in display order",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "MediaUpdateDto": {
+        "type": "object",
+        "properties": {
+          "isIllustrative": {
+            "type": "boolean",
+            "description": "true = AI/illustrative image (labelled \"Ảnh minh họa\")"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "true = a staff member confirmed this is a real photo"
           }
         }
       },

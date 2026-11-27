@@ -14,7 +14,7 @@ import {
   Sse,
   type MessageEvent,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { map, type Observable } from 'rxjs';
 import { AppError } from '@bizgo/shared';
@@ -28,15 +28,18 @@ import {
   RequirePermissions,
 } from '../auth/decorators';
 import { CartService } from './cart.service';
+import { DashboardService } from './dashboard.service';
 import {
   AdjustmentDto,
   CancelOrderDto,
   CartAddDto,
   CartPatchDto,
   CostCreateDto,
+  DashboardQueryDto,
   CreateOrderDto,
   InventoryQueryDto,
   OrderActionDto,
+  AdminOrdersQueryDto,
   OrdersQueryDto,
   PriceCreateDto,
   QuoteRequestDto,
@@ -271,7 +274,20 @@ export class AdminCommerceController {
     private readonly idempotency: IdempotencyService,
     private readonly support: SupportService,
     private readonly live: OrderEventsService,
+    private readonly dashboard: DashboardService,
   ) {}
+
+  @Get('dashboard/sales')
+  @RequirePermissions('order:read:all')
+  dashboardSales(@Query() q: DashboardQueryDto) {
+    return this.dashboard.sales(q.days ?? 7);
+  }
+
+  @Get('dashboard/top-products')
+  @RequirePermissions('order:read:all')
+  dashboardTopProducts(@Query() q: DashboardQueryDto) {
+    return this.dashboard.topProducts(q.days ?? 30, q.limit ?? 5);
+  }
 
   @Post('variants')
   @RequirePermissions('catalog:write')
@@ -376,12 +392,19 @@ export class AdminCommerceController {
 
   @Get('orders')
   @RequirePermissions('order:read:all')
-  listOrders(@Query() q: OrdersQueryDto) {
-    return this.orders.adminList({
-      page: q.page ?? 1,
-      limit: q.limit ?? 20,
-      ...(q.status ? { status: q.status } : {}),
-    });
+  @ApiOperation({ summary: 'Back-office order list (tab, status, payment, date range, search)' })
+  listOrders(@CurrentAuth() a: AuthContext, @Query() q: AdminOrdersQueryDto) {
+    return this.orders.adminList(
+      { ...q, page: q.page ?? 1, limit: q.limit ?? 20 },
+      { pii: a.permissions.has('pii:read') },
+    );
+  }
+
+  @Get('orders/summary')
+  @RequirePermissions('order:read:all')
+  @ApiOperation({ summary: 'Order counters per back-office tab + 7-day growth' })
+  ordersSummary() {
+    return this.orders.adminSummary();
   }
 
   @Get('orders/:id')

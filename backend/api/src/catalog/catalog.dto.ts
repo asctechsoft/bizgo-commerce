@@ -1,9 +1,31 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export const PUBLIC_SORTS = ['name', '-name', 'newest'] as const;
-export const ADMIN_SORTS = ['name', '-name', 'newest', 'source_index', 'status'] as const;
+export const ADMIN_SORTS = [
+  'name',
+  '-name',
+  'newest',
+  'updated',
+  'source_index',
+  'status',
+] as const;
 export const PRODUCT_STATUS_VALUES = [
   'DRAFT',
   'UNDER_REVIEW',
@@ -126,8 +148,111 @@ export interface AdminProductDto {
   originType: string;
   status: string;
   category: { id: string; slug: string; displayName: string };
-  media: { id: string; url: string; isIllustrative: boolean; verified: boolean }[];
+  media: AdminMediaDto[];
   aliases: string[];
+  /** Number of SKUs under this product (0 for untouched source items). */
+  variantCount: number;
+  /** Live retail price range over variants that have one; null when no variant is priced yet. */
+  priceFromVnd: number | null;
+  priceToVnd: number | null;
+  /** Sellable stock summed over every warehouse and variant (on hand - reserved - quarantined). */
+  availableQty: number;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface AdminMediaDto {
+  id: string;
+  url: string;
+  isIllustrative: boolean;
+  verified: boolean;
+  sortOrder: number;
+}
+
+export interface AdminProductSummaryDto {
+  total: number;
+  active: number;
+  draft: number;
+  /** UNDER_REVIEW + PAUSED + ARCHIVED */
+  other: number;
+  /** ACTIVE products that currently have no sellable stock. */
+  outOfStock: number;
+  /** Products without any image. */
+  withoutImage: number;
+}
+
+export interface ProductSalesStatsDto {
+  days: number;
+  revenueVnd: number;
+  previousRevenueVnd: number;
+  quantity: number;
+  previousQuantity: number;
+}
+
+export interface ProductHistoryEntryDto {
+  id: string;
+  at: Date;
+  /** Staff display name; null for system actions. */
+  actor: string | null;
+  action: string;
+  /** What the entry is about: the product itself or one SKU. */
+  target: { type: 'product' | 'variant'; label: string };
+  /** Whitelisted before/after fields only; never cost values. */
+  changes: { field: string; before: unknown; after: unknown }[];
+}
+
+/** Customer-facing text only. Source/provenance columns (incl. category) are immutable. */
+export class ProductUpdateDto {
+  @ApiPropertyOptional({ description: 'Customer-facing name' })
+  @IsOptional()
+  @IsString()
+  @Length(2, 200)
+  displayName?: string;
+
+  @ApiPropertyOptional({ description: 'Customer-facing note (may be empty)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  displayNote?: string;
+  // Category is deliberately not editable: it is BRD provenance, locked by a DB trigger (ADR-0009).
+}
+
+export const PRODUCT_TRANSITIONS = ['DRAFT', 'ACTIVE', 'PAUSED', 'ARCHIVED'] as const;
+
+export class ProductStatusDto {
+  @ApiProperty({ enum: PRODUCT_TRANSITIONS })
+  @IsIn(PRODUCT_TRANSITIONS as unknown as string[])
+  status!: (typeof PRODUCT_TRANSITIONS)[number];
+}
+
+export class MediaUpdateDto {
+  @ApiPropertyOptional({ description: 'true = AI/illustrative image (labelled "Ảnh minh họa")' })
+  @IsOptional()
+  @IsBoolean()
+  isIllustrative?: boolean;
+
+  @ApiPropertyOptional({ description: 'true = a staff member confirmed this is a real photo' })
+  @IsOptional()
+  @IsBoolean()
+  verified?: boolean;
+}
+
+export class MediaOrderDto {
+  @ApiProperty({ type: [String], description: 'Every media id of the product, in display order' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(8)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids!: string[];
+}
+
+export class ProductDaysQueryDto {
+  @ApiPropertyOptional({ default: 7, maximum: 31 })
+  @IsOptional()
+  @Transform(({ value }) => (value === undefined ? undefined : Number(value)))
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  days?: number;
 }

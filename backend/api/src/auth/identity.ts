@@ -1,7 +1,8 @@
 import type { IdentityType } from '@bizgo/db';
 import { AppError } from '@bizgo/shared';
 
-const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+// The last label must be an alphabetic TLD of 2+ letters ("a@b.c" and "a@b.123" are rejected).
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 
 export function detectIdentityType(raw: string): IdentityType {
   return raw.includes('@') ? 'EMAIL' : 'PHONE';

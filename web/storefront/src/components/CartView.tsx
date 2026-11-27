@@ -8,6 +8,7 @@ import type { Cart } from '@bizgo/contracts';
 import { browserApi } from '@/lib/api';
 import { formatVnd } from '@/lib/format';
 import { useLoad } from '@/lib/use-load';
+import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 import { CART_CHANGED } from './HeaderTools';
 
@@ -19,17 +20,20 @@ const SUM_ROW =
 export function CartView() {
   const t = useTranslations('cart');
   const cart = useLoad(() => browserApi().cart.get());
+  const notify = useNotify();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
 
-  async function run(id: string, fn: () => Promise<Cart>) {
+  async function run(id: string, fn: () => Promise<Cart>, done: 'cartUpdated' | 'cartRemoved') {
     setBusyId(id);
     setActionError(null);
     try {
       cart.setData(await fn());
       window.dispatchEvent(new Event(CART_CHANGED));
+      notify.ok(done);
     } catch (e) {
       setActionError(e);
+      notify.fail(e);
     } finally {
       setBusyId(null);
     }
@@ -109,7 +113,11 @@ export function CartView() {
                       onBlur={(e) => {
                         const q = Number(e.target.value);
                         if (q !== i.quantity && q > 0)
-                          void run(i.id, () => browserApi().cart.setQuantity(i.id, q));
+                          void run(
+                            i.id,
+                            () => browserApi().cart.setQuantity(i.id, q),
+                            'cartUpdated',
+                          );
                       }}
                       className="min-h-[40px] w-20 rounded-[9px] border border-line px-3 text-[14px]"
                     />
@@ -121,7 +129,7 @@ export function CartView() {
                     <Button
                       variant="secondary"
                       loading={busyId === i.id}
-                      onClick={() => run(i.id, () => browserApi().cart.remove(i.id))}
+                      onClick={() => run(i.id, () => browserApi().cart.remove(i.id), 'cartRemoved')}
                     >
                       {t('remove')}
                     </Button>

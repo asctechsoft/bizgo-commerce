@@ -7,6 +7,7 @@ import { Badge, Button, EmptyState, Field, Loader, SelectInput, TextInput } from
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
+import { useNotify } from '@/lib/use-notify';
 
 const CATEGORIES: ArticleCategory[] = ['RECIPE', 'INGREDIENT', 'BUSINESS', 'STORAGE', 'WHOLESALE'];
 const STATUSES: ArticleStatus[] = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
@@ -53,6 +54,7 @@ const toDraft = (a: AdminArticle): Draft => ({
 function Manager() {
   const t = useTranslations('content');
   const { api } = useBackoffice();
+  const notify = useNotify();
   const [filter, setFilter] = useState<ArticleStatus | ''>('');
   const [list, setList] = useState<AdminArticle[] | null>(null);
   const [selected, setSelected] = useState<AdminArticle | 'new' | null>(null);
@@ -84,7 +86,10 @@ function Manager() {
   const current = selected && selected !== 'new' ? selected : null;
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
-  async function run(action: () => Promise<AdminArticle>) {
+  async function run(
+    action: () => Promise<AdminArticle>,
+    done: 'contentSaved' | 'contentPublished' | 'contentArchived' = 'contentSaved',
+  ) {
     setBusy(true);
     setError(null);
     setSaved(false);
@@ -93,9 +98,11 @@ function Manager() {
       setSelected(a);
       setDraft(toDraft(a));
       setSaved(true);
+      notify.ok(done);
       await load();
     } catch (e) {
       setError(e);
+      notify.fail(e);
     } finally {
       setBusy(false);
     }
@@ -300,7 +307,9 @@ function Manager() {
                 <Button
                   variant="secondary"
                   disabled={busy}
-                  onClick={() => void run(() => api.admin.articles.publish(current.id))}
+                  onClick={() =>
+                    void run(() => api.admin.articles.publish(current.id), 'contentPublished')
+                  }
                 >
                   {t('publish')}
                 </Button>
@@ -309,7 +318,9 @@ function Manager() {
                 <Button
                   variant="orange"
                   disabled={busy}
-                  onClick={() => void run(() => api.admin.articles.archive(current.id))}
+                  onClick={() =>
+                    void run(() => api.admin.articles.archive(current.id), 'contentArchived')
+                  }
                 >
                   {t('archive')}
                 </Button>

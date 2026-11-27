@@ -2,12 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import type { Prisma } from '@bizgo/db';
 import {
+  ADMIN_ORDER_TABS,
   AppError,
   CANCELLABLE_BEFORE_DISPATCH,
   ORDER_GROUPS,
   ORDER_GROUP_STATUSES,
   PUBLIC_CANCEL_REASONS,
+  adminTabOf,
+  adminTabStatuses,
   orderGroupOf,
+  type AdminOrderTab,
   type OrderGroup,
   nextOrderStatus,
   vndToJson,
@@ -20,6 +24,7 @@ import { Clock } from '../common/clock';
 import { canonicalHash } from '../common/crypto';
 import { Paginated } from '../common/http';
 import { AuditService } from '../infra/audit.service';
+import { vnDayStart } from './dashboard.service';
 import { IdempotencyService } from '../infra/idempotency.service';
 import { OutboxService } from '../infra/outbox.service';
 import { PrismaService } from '../infra/prisma.service';
@@ -71,6 +76,17 @@ export interface OrderListItemDto extends OrderSummaryDto {
   preview: { name: string; packLabel: string; quantity: number; imageUrl: string | null }[];
   moreItems: number;
 }
+
+export interface AdminOrderListItemDto extends OrderListItemDto {
+  userId: string;
+  /** Buyer snapshot taken at checkout. Phone is masked unless the caller holds pii:read. */
+  contact: { name: string | null; phone: string | null };
+}
+
+export type AdminOrderSummaryDto = Record<AdminOrderTab | 'all', number> & {
+  /** Orders placed in the last `days` Vietnamese days vs the same-length window before (drafts excluded). */
+  created: { days: number; current: number; previous: number };
+};
 
 export type AdminOrderAction =
   | 'CONFIRM'
@@ -920,28 +936,133 @@ export class OrdersService {
     );
   }
 
-  async adminList(q: {
-    status?: string;
-    page: number;
-    limit: number;
-  }): Promise<Paginated<OrderSummaryDto & { userId: string }>> {
-    const where: Prisma.OrderWhereInput = q.status ? { status: q.status as OrderStatus } : {};
+  /** `YYYY-MM-DD` (Vietnam calendar day) -> UTC instant of that day's start. */
+  private static dayStart(ymd: string): Date {
+    const d = new Date(`${ymd}T00:00:00+07:00`);
+    if (Number.isNaN(d.getTime())) throw new AppError('VALIDATION_ERROR', 'Ngày không hợp lệ.');
+    return d;
+  }
+
+  private adminWhere(
+    q: {
+      tab?: string | undefined;
+      status?: string | undefined;
+      payment?: string | undefined;
+      from?: string | undefined;
+      to?: string | undefined;
+      search?: string | undefined;
+    },
+    pii: boolean,
+  ): Prisma.OrderWhereInput {
+    const and: Prisma.OrderWhereInput[] = [{ status: { not: 'DRAFT' } }];
+    if (q.tab) and.push({ status: { in: adminTabStatuses(q.tab as AdminOrderTab) } });
+    if (q.status) and.push({ status: q.status as OrderStatus });
+    if (q.payment === 'COD' || q.payment === 'BANK_TRANSFER') {
+      and.push({ paymentMethod: q.payment });
+    } else if (q.payment === 'PAID') {
+      and.push({ payments: { some: { status: 'PAID' } } });
+    } else if (q.payment === 'UNPAID') {
+      and.push({ payments: { none: { status: 'PAID' } } });
+    }
+    if (q.from) and.push({ createdAt: { gte: OrdersService.dayStart(q.from) } });
+    if (q.to) {
+      const end = OrdersService.dayStart(q.to);
+      and.push({ createdAt: { lt: new Date(end.getTime() + 86_400_000) } });
+    }
+    const term = q.search?.trim();
+    if (term) {
+      // Postgres folds case only for ASCII under many locales ("Đặng" vs "đặng"), so also try the usual
+      // Vietnamese spellings of what was typed: as typed, lower, UPPER and Title Case.
+      const title = term
+        .toLocaleLowerCase('vi')
+        .split(/\s+/)
+        .map((w) => (w ? w.charAt(0).toLocaleUpperCase('vi') + w.slice(1) : w))
+        .join(' ');
+      const variants = [
+        ...new Set([term, term.toLocaleLowerCase('vi'), term.toLocaleUpperCase('vi'), title]),
+      ];
+      const or: Prisma.OrderWhereInput[] = [
+        { orderNumber: { contains: term, mode: 'insensitive' } },
+        ...variants.map((v) => ({
+          contactSnapshot: { path: ['name'], string_contains: v, mode: 'insensitive' as const },
+        })),
+      ];
+      // Phone search would let staff without pii:read probe numbers one digit at a time.
+      const digits = term.replace(/\D/g, '');
+      if (pii && digits.length >= 3) {
+        or.push({ contactSnapshot: { path: ['phone'], string_contains: digits } });
+      }
+      and.push({ OR: or });
+    }
+    return { AND: and };
+  }
+
+  async adminList(
+    q: {
+      tab?: string | undefined;
+      status?: string | undefined;
+      payment?: string | undefined;
+      from?: string | undefined;
+      to?: string | undefined;
+      search?: string | undefined;
+      sort?: string | undefined;
+      page: number;
+      limit: number;
+    },
+    opts: { pii: boolean },
+  ): Promise<Paginated<AdminOrderListItemDto>> {
+    const where = this.adminWhere(q, opts.pii);
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: q.sort === 'oldest' ? 'asc' : 'desc' }, { id: 'asc' }],
         skip: (q.page - 1) * q.limit,
         take: q.limit,
-        include: { payments: true },
+        include: OrdersService.LIST_INCLUDE,
       }),
       this.prisma.order.count({ where }),
     ]);
     return new Paginated(
-      rows.map((o) => ({ ...this.summary(o), userId: o.userId })),
+      rows.map((o) => {
+        const c = o.contactSnapshot as { name?: string; phone?: string };
+        const phone = c.phone ?? '';
+        return {
+          ...this.listItem(o),
+          userId: o.userId,
+          contact: {
+            name: c.name ?? null,
+            phone: !phone ? null : opts.pii ? phone : `${phone.slice(0, 3)}****${phone.slice(-3)}`,
+          },
+        };
+      }),
       q.page,
       q.limit,
       total,
     );
+  }
+
+  /** Counters for the back-office cards and tabs. Drafts never count. */
+  async adminSummary(days = 7): Promise<AdminOrderSummaryDto> {
+    const now = this.clock.now();
+    const today = vnDayStart(now);
+    const from = new Date(today.getTime() - (days - 1) * 86_400_000);
+    const prevFrom = new Date(from.getTime() - days * 86_400_000);
+    const notDraft: Prisma.OrderWhereInput = { status: { not: 'DRAFT' } };
+    const [rows, current, previous] = await Promise.all([
+      this.prisma.order.groupBy({ by: ['status'], where: notDraft, _count: { _all: true } }),
+      this.prisma.order.count({ where: { ...notDraft, createdAt: { gte: from } } }),
+      this.prisma.order.count({ where: { ...notDraft, createdAt: { gte: prevFrom, lt: from } } }),
+    ]);
+    const out = Object.fromEntries(ADMIN_ORDER_TABS.map((t) => [t, 0])) as Record<
+      AdminOrderTab,
+      number
+    >;
+    let all = 0;
+    for (const r of rows) {
+      out[adminTabOf(r.status)] += r._count._all;
+      all += r._count._all;
+    }
+    return { all, ...out, created: { days, current, previous } };
   }
 
   async adminGet(id: string, opts: { pii: boolean; margin: boolean }): Promise<OrderDetailDto> {

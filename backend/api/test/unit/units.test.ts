@@ -47,6 +47,11 @@ describe('identity normalisation', () => {
   it('rejects malformed values', () => {
     expect(() => normalizeIdentity('PHONE', '12345')).toThrow();
     expect(() => normalizeIdentity('EMAIL', 'not-an-email')).toThrow();
+    // TLD must be alphabetic with 2+ letters
+    for (const bad of ['a@b.c', 'a@b.123', 'a@b', 'a b@c.vn', '@c.vn', 'a@.vn', 'dá@c.vn']) {
+      expect(() => normalizeIdentity('EMAIL', bad), bad).toThrow();
+    }
+    expect(() => normalizeIdentity('PHONE', 'dá')).toThrow();
   });
   it('lowercases emails, detects type and masks', () => {
     expect(normalizeIdentity('EMAIL', ' A.B@Example.COM ')).toBe('a.b@example.com');

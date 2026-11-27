@@ -30,6 +30,38 @@ export function orderGroupOf(status: OrderStatus): OrderGroup {
   return 'other';
 }
 
+/**
+ * Back-office tabs. They regroup the customer groups into the stages staff work by:
+ * confirmed + preparing are both "being processed", shipping is "in delivery".
+ */
+export const ADMIN_ORDER_TABS = [
+  'pending',
+  'processing',
+  'shipping',
+  'delivered',
+  'cancelled',
+  'other',
+] as const;
+export type AdminOrderTab = (typeof ADMIN_ORDER_TABS)[number];
+
+export const ADMIN_TAB_GROUPS: Record<AdminOrderTab, readonly OrderGroup[]> = {
+  pending: ['pending'],
+  processing: ['confirmed', 'preparing'],
+  shipping: ['shipping'],
+  delivered: ['delivered'],
+  cancelled: ['cancelled'],
+  other: ['other'],
+};
+
+export function adminTabStatuses(tab: AdminOrderTab): OrderStatus[] {
+  return ADMIN_TAB_GROUPS[tab].flatMap((g) => [...ORDER_GROUP_STATUSES[g]]);
+}
+
+export function adminTabOf(status: OrderStatus): AdminOrderTab {
+  const g = orderGroupOf(status);
+  return ADMIN_ORDER_TABS.find((t) => ADMIN_TAB_GROUPS[t].includes(g)) ?? 'other';
+}
+
 /** Reasons a customer may pick when cancelling (the free-text reason is intentionally not supported). */
 export const CUSTOMER_CANCEL_REASONS = [
   'CUSTOMER_REQUEST',

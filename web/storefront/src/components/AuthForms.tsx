@@ -6,17 +6,21 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, ErrorState, Field, TextInput } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
-import { errorKey } from '@/lib/errors';
+import { errorKey, serverMessage } from '@/lib/errors';
+import { useNotify } from '@/lib/use-notify';
+import { checkIdentity, checkName, checkPassword, fieldOfServerMessage } from '@/lib/validate';
 
 function useApiError() {
   const t = useTranslations();
+  const notify = useNotify();
   const [msg, setMsg] = useState<{ text: string; requestId?: string } | null>(null);
   return {
     msg,
     clear: () => setMsg(null),
     set: (e: unknown) => {
       const { key, requestId } = errorKey(e);
-      setMsg({ text: t(key), ...(requestId ? { requestId } : {}) });
+      setMsg({ text: serverMessage(e) ?? t(key), ...(requestId ? { requestId } : {}) });
+      notify.fail(e);
     },
   };
 }
@@ -34,6 +38,7 @@ export function LoginForm() {
   const t = useTranslations('auth');
   const router = useRouter();
   const err = useApiError();
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<{ identity?: string; password?: string }>({});
   const [done, setDone] = useState<string | null>(null);
@@ -44,14 +49,19 @@ export function LoginForm() {
     const identity = String(f.get('identity') ?? '').trim();
     const password = String(f.get('password') ?? '');
     const problems: typeof fields = {};
-    if (!identity) problems.identity = t('required');
+    const idProblem = checkIdentity(identity);
+    if (idProblem) problems.identity = t(idProblem);
     if (!password) problems.password = t('required');
     setFields(problems);
-    if (Object.keys(problems).length) return;
+    if (Object.keys(problems).length) {
+      notify.invalid();
+      return;
+    }
     setBusy(true);
     err.clear();
     try {
       const r = await browserApi().auth.login({ identity, password, realm: 'CUSTOMER' });
+      notify.ok('loginOk', { name: r.user.displayName });
       setDone(r.user.displayName);
       // only same-site relative paths are honoured (no open redirect)
       const next = new URLSearchParams(window.location.search).get('next');
@@ -72,6 +82,9 @@ export function LoginForm() {
           onClick={async () => {
             try {
               await browserApi().auth.logout();
+              notify.ok('logoutOk');
+            } catch (e3) {
+              notify.fail(e3);
             } finally {
               setDone(null);
             }
@@ -100,6 +113,7 @@ export function LoginForm() {
                 name="identity"
                 autoComplete="username"
                 inputMode="email"
+                placeholder={t('identityPh')}
                 maxLength={254}
               />
             )}
@@ -133,6 +147,7 @@ export function LoginForm() {
 export function RegisterForm() {
   const t = useTranslations('auth');
   const err = useApiError();
+  const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Record<string, string | undefined>>({});
   const [step, setStep] = useState<'form' | 'otp' | 'done'>('form');
@@ -154,12 +169,19 @@ export function RegisterForm() {
     const password = String(f.get('password') ?? '');
     const acceptTerms = f.get('acceptTerms') === 'on';
     const problems: Record<string, string> = {};
-    if (!displayName) problems.displayName = t('required');
-    if (!id) problems.identity = t('required');
-    if (password.length < 10) problems.password = t('passwordShort');
+    const nameProblem = checkName(displayName);
+    if (nameProblem) problems.displayName = t(nameProblem);
+    const idProblem = checkIdentity(id);
+    if (idProblem) problems.identity = t(idProblem);
+    const pwProblem = checkPassword(password, id);
+    if (pwProblem) problems.password = t(pwProblem);
     if (!acceptTerms) problems.acceptTerms = t('termsRequired');
     setFields(problems);
-    if (Object.keys(problems).length) return;
+    if (Object.keys(problems).length) {
+      err.clear();
+      notify.invalid();
+      return;
+    }
     setBusy(true);
     err.clear();
     try {
@@ -173,8 +195,16 @@ export function RegisterForm() {
       setTarget(r.target);
       setCooldown(r.resendAfterSec);
       setStep('otp');
+      notify.ok('registerOtpSent', { target: r.target });
     } catch (e2) {
-      err.set(e2);
+      // A specific API validation message belongs next to its field, not in a generic banner.
+      const field = fieldOfServerMessage(serverMessage(e2) ?? '');
+      if (field) {
+        setFields({ [field]: serverMessage(e2) ?? '' });
+        notify.fail(e2);
+      } else {
+        err.set(e2);
+      }
     } finally {
       setBusy(false);
     }
@@ -184,7 +214,7 @@ export function RegisterForm() {
     e.preventDefault();
     const code = String(new FormData(e.currentTarget).get('code') ?? '').trim();
     if (!/^\d{6}$/.test(code)) {
-      setFields({ code: t('required') });
+      setFields({ code: code ? t('otpFormat') : t('required') });
       return;
     }
     setFields({});
@@ -193,6 +223,7 @@ export function RegisterForm() {
     try {
       await browserApi().auth.verifyOtp({ identity, code });
       setStep('done');
+      notify.ok('otpVerified');
     } catch (e2) {
       err.set(e2);
     } finally {
@@ -205,6 +236,7 @@ export function RegisterForm() {
     try {
       const r = await browserApi().auth.resendOtp({ identity });
       setCooldown(r.resendAfterSec);
+      notify.ok('otpResent');
     } catch (e2) {
       err.set(e2);
     }
@@ -274,7 +306,16 @@ export function RegisterForm() {
             {(a) => <TextInput {...a} name="displayName" autoComplete="name" maxLength={100} />}
           </Field>
           <Field id="identity" label={t('identity')} error={fields.identity}>
-            {(a) => <TextInput {...a} name="identity" autoComplete="username" maxLength={254} />}
+            {(a) => (
+              <TextInput
+                {...a}
+                name="identity"
+                autoComplete="username"
+                inputMode="email"
+                placeholder={t('identityPh')}
+                maxLength={254}
+              />
+            )}
           </Field>
           <Field
             id="password"

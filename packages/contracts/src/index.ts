@@ -116,11 +116,56 @@ export interface AdminProduct {
   originType: string;
   status: string;
   category: { id: string; slug: string; displayName: string };
-  media: { id: string; url: string; isIllustrative: boolean; verified: boolean }[];
+  media: AdminMedia[];
   aliases: string[];
+  variantCount: number;
+  priceFromVnd: number | null;
+  priceToVnd: number | null;
+  availableQty: number;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface AdminMedia {
+  id: string;
+  url: string;
+  isIllustrative: boolean;
+  verified: boolean;
+  sortOrder: number;
+}
+
+export interface AdminProductSummary {
+  total: number;
+  active: number;
+  draft: number;
+  other: number;
+  outOfStock: number;
+  withoutImage: number;
+}
+
+export interface ProductSalesStats {
+  days: number;
+  revenueVnd: number;
+  previousRevenueVnd: number;
+  quantity: number;
+  previousQuantity: number;
+}
+
+export interface ProductHistoryEntry {
+  id: string;
+  at: string;
+  actor: string | null;
+  action: string;
+  target: { type: 'product' | 'variant'; label: string };
+  changes: { field: string; before: unknown; after: unknown }[];
+}
+
+export interface ProductUpdateInput {
+  displayName?: string;
+  displayNote?: string;
+}
+
+export type ProductTransition = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
 
 export interface AdminCategory {
   id: string;
@@ -326,6 +371,8 @@ export interface AdminVariant {
   quantityStep: number;
   status: string;
   isTest: boolean;
+  priceVnd: number | null;
+  availableQty: number;
 }
 
 export interface VariantCreateInput {
@@ -364,6 +411,37 @@ export interface AdminOrderSummary extends OrderSummary {
   userId: string;
 }
 
+export type AdminOrderTab =
+  | 'pending'
+  | 'processing'
+  | 'shipping'
+  | 'delivered'
+  | 'cancelled'
+  | 'other';
+
+/** Row of the back-office order list. Phone is masked unless the caller holds pii:read. */
+export interface AdminOrderListItem extends OrderListItem {
+  userId: string;
+  contact: { name: string | null; phone: string | null };
+}
+
+export type AdminOrdersSummary = Record<AdminOrderTab | 'all', number> & {
+  created: { days: number; current: number; previous: number };
+};
+
+export interface AdminOrdersQuery {
+  tab?: AdminOrderTab;
+  status?: string;
+  payment?: 'COD' | 'BANK_TRANSFER' | 'PAID' | 'UNPAID';
+  /** YYYY-MM-DD, Vietnam time, inclusive */
+  from?: string;
+  to?: string;
+  search?: string;
+  sort?: 'newest' | 'oldest';
+  page?: number;
+  limit?: number;
+}
+
 export interface AdminOrderDetail extends OrderDetail {
   contact?: { name?: string; phone?: string | null };
   /** Present only when the caller holds margin:read. */
@@ -372,6 +450,31 @@ export interface AdminOrderDetail extends OrderDetail {
     costSnapshotVnd: number | null;
     expectedMarginVnd: number | null;
   };
+}
+
+// ───────────────────────────── Back-office overview (read-only aggregates) ─────────────────────────────
+
+export interface DashboardSalesDay {
+  /** Vietnamese calendar day, YYYY-MM-DD. */
+  date: string;
+  orders: number;
+  totalVnd: number;
+}
+
+/** Placed order totals, excluding test, draft, cancelled, failed and returned orders. */
+export interface DashboardSales {
+  days: DashboardSalesDay[];
+  orderCount: number;
+  totalVnd: number;
+  /** Same-length window right before `days`. */
+  previousTotalVnd: number;
+}
+
+export interface DashboardTopProduct {
+  productId: string;
+  name: string;
+  quantity: number;
+  revenueVnd: number;
 }
 
 export type AdminOrderAction =
@@ -513,7 +616,9 @@ export function createApiClient(opts: ClientOptions) {
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     if (opts.realm) headers['X-Realm'] = opts.realm;
     if (extraHeaders) Object.assign(headers, extraHeaders);
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    // multipart: the runtime must set the boundary itself, so no Content-Type here
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
     if (method !== 'GET') {
       const csrf = opts.getCsrfToken?.();
       if (csrf) headers['X-CSRF-Token'] = csrf;
@@ -526,7 +631,7 @@ export function createApiClient(opts: ClientOptions) {
         credentials: opts.credentials ?? 'omit',
         cache: opts.cache,
         ...(opts.next ? { next: opts.next } : {}),
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: isForm ? (body as FormData) : JSON.stringify(body) } : {}),
       } as RequestInit);
     } catch {
       throw new NetworkError();
@@ -709,9 +814,25 @@ export function createApiClient(opts: ClientOptions) {
       },
     },
     admin: {
+      dashboard: {
+        sales: async (days = 7) =>
+          (await request<DashboardSales>('GET', `/v1/admin/dashboard/sales${buildQuery({ days })}`))
+            .data,
+        topProducts: async (days = 30, limit = 5) =>
+          (
+            await request<DashboardTopProduct[]>(
+              'GET',
+              `/v1/admin/dashboard/top-products${buildQuery({ days, limit })}`,
+            )
+          ).data,
+      },
       orders: {
-        list: async (q: { status?: string; page?: number; limit?: number } = {}) =>
-          page(await request<AdminOrderSummary[]>('GET', `/v1/admin/orders${buildQuery(q)}`)),
+        list: async (q: AdminOrdersQuery = {}) =>
+          page(
+            await request<AdminOrderListItem[]>('GET', `/v1/admin/orders${buildQuery({ ...q })}`),
+          ),
+        summary: async () =>
+          (await request<AdminOrdersSummary>('GET', '/v1/admin/orders/summary')).data,
         get: async (id: string) =>
           (await request<AdminOrderDetail>('GET', `/v1/admin/orders/${id}`)).data,
         act: async (
@@ -855,6 +976,54 @@ export function createApiClient(opts: ClientOptions) {
       }) => page(await request<AdminProduct[]>('GET', `/v1/admin/products${buildQuery(q)}`)),
       product: async (id: string) =>
         (await request<AdminProduct>('GET', `/v1/admin/products/${id}`)).data,
+      productSummary: async () =>
+        (await request<AdminProductSummary>('GET', '/v1/admin/products/summary')).data,
+      updateProduct: async (id: string, b: ProductUpdateInput) =>
+        (await request<AdminProduct>('PATCH', `/v1/admin/products/${id}`, b)).data,
+      setProductStatus: async (id: string, status: ProductTransition) =>
+        (await request<AdminProduct>('POST', `/v1/admin/products/${id}/status`, { status })).data,
+      /** Needs order:read:all; the UI hides the card on 403. */
+      productStats: async (id: string, days = 7) =>
+        (
+          await request<ProductSalesStats>(
+            'GET',
+            `/v1/admin/products/${id}/stats${buildQuery({ days })}`,
+          )
+        ).data,
+      /** Needs cost:read; the UI hides cost on 403. */
+      productCosts: async (id: string) =>
+        (
+          await request<{ variantId: string; costVnd: number }[]>(
+            'GET',
+            `/v1/admin/products/${id}/costs`,
+          )
+        ).data,
+      productHistory: async (id: string, limit = 30) =>
+        (
+          await request<ProductHistoryEntry[]>(
+            'GET',
+            `/v1/admin/products/${id}/history${buildQuery({ limit })}`,
+          )
+        ).data,
+      media: {
+        add: async (id: string, file: File) => {
+          const f = new FormData();
+          f.append('file', file);
+          return (await request<AdminMedia>('POST', `/v1/admin/products/${id}/media`, f)).data;
+        },
+        update: async (
+          id: string,
+          mediaId: string,
+          b: { isIllustrative?: boolean; verified?: boolean },
+        ) =>
+          (await request<AdminMedia>('PATCH', `/v1/admin/products/${id}/media/${mediaId}`, b)).data,
+        reorder: async (id: string, ids: string[]) =>
+          (await request<AdminMedia[]>('PUT', `/v1/admin/products/${id}/media/order`, { ids }))
+            .data,
+        remove: async (id: string, mediaId: string) =>
+          (await request<{ removed: true }>('DELETE', `/v1/admin/products/${id}/media/${mediaId}`))
+            .data,
+      },
     },
   };
 }
@@ -866,3 +1035,5 @@ export const liveStreamPath = {
   customer: '/v1/me/orders/stream',
   admin: '/v1/admin/stream',
 } as const;
+
+export * from './validate';

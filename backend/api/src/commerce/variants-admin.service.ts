@@ -5,6 +5,7 @@ import { Clock } from '../common/clock';
 import { AuditService } from '../infra/audit.service';
 import { OutboxService } from '../infra/outbox.service';
 import { PrismaService } from '../infra/prisma.service';
+import { resolveUnitPrice } from './pricing.engine';
 import { evaluateSkuGate, type GateItem } from './sku-gate';
 
 export interface VariantInput {
@@ -36,9 +37,16 @@ export interface AdminVariantDto {
   quantityStep: number;
   status: string;
   isTest: boolean;
+  /** Live retail unit price at the minimum quantity; null while no price rule is in force. */
+  priceVnd: number | null;
+  /** on hand - reserved - quarantined over all warehouses, never negative. */
+  availableQty: number;
 }
 
-function toDto(v: Prisma.ProductVariantGetPayload<object>): AdminVariantDto {
+function toDto(
+  v: Prisma.ProductVariantGetPayload<object>,
+  extra: { priceVnd: number | null; availableQty: number } = { priceVnd: null, availableQty: 0 },
+): AdminVariantDto {
   return {
     id: v.id,
     productId: v.productId,
@@ -52,6 +60,7 @@ function toDto(v: Prisma.ProductVariantGetPayload<object>): AdminVariantDto {
     quantityStep: v.quantityStep,
     status: v.status,
     isTest: v.isTest,
+    ...extra,
   };
 }
 
@@ -109,8 +118,20 @@ export class VariantsAdminService {
     const rows = await this.prisma.productVariant.findMany({
       where: { productId },
       orderBy: { createdAt: 'asc' },
+      include: { priceRules: { where: { channel: 'RETAIL' } }, balances: true },
     });
-    return rows.map(toDto);
+    const now = this.clock.now();
+    return rows.map((v) => {
+      const price = resolveUnitPrice(v.priceRules, v.minQty, now);
+      const available = v.balances.reduce(
+        (a, b) => a + (b.onHand - b.reserved - b.quarantined),
+        0n,
+      );
+      return toDto(v, {
+        priceVnd: price === null ? null : vndToJson(price),
+        availableQty: Number(available < 0n ? 0n : available),
+      });
+    });
   }
 
   async readiness(variantId: string): Promise<{ ready: boolean; items: GateItem[] }> {

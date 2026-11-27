@@ -12,9 +12,16 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
-import { ApiError, type ApiClient, type Realm, type SessionSummary } from '@bizgo/contracts';
+import {
+  ApiError,
+  checkIdentity,
+  type ApiClient,
+  type Realm,
+  type SessionSummary,
+} from '@bizgo/contracts';
 import { Button, ErrorState, Field, Loader, TextInput } from '@bizgo/ui-web';
 import { backofficeApi, errorKey } from '@/lib/api';
+import { useNotify } from '@/lib/use-notify';
 
 type BackRealm = Exclude<Realm, 'CUSTOMER'>;
 
@@ -38,6 +45,7 @@ const LOGIN_PATH: Record<BackRealm, string> = { ADMIN: '/admin/login', FACTORY: 
  */
 export function AuthGate({ realm, children }: { realm: BackRealm; children: ReactNode }) {
   const router = useRouter();
+  const notify = useNotify();
   const api = useMemo(() => backofficeApi(realm), [realm]);
   const [session, setSession] = useState<SessionSummary | null>(null);
   const [failure, setFailure] = useState<{ key: string; requestId?: string } | null>(null);
@@ -66,10 +74,13 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
   const logout = useCallback(async () => {
     try {
       await api.auth.logout();
+      notify.ok('logoutOk');
+    } catch (e) {
+      notify.fail(e);
     } finally {
       router.replace(LOGIN_PATH[realm]);
     }
-  }, [api, realm, router]);
+  }, [api, realm, router, notify]);
 
   const t = useTranslations();
   if (loading) {
@@ -233,10 +244,12 @@ export function LoginPanel({
   const t = useTranslations('login');
   const te = useTranslations();
   const router = useRouter();
+  const notify = useNotify();
   const api = useMemo(() => backofficeApi(realm), [realm]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -244,17 +257,23 @@ export function LoginPanel({
     const identity = String(f.get('identity') ?? '').trim();
     const password = String(f.get('password') ?? '');
     const errs: Record<string, string> = {};
-    if (!identity) errs.identity = t('required');
+    const idProblem = checkIdentity(identity);
+    if (idProblem) errs.identity = t(idProblem);
     if (!password) errs.password = t('required');
     setFieldErr(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) {
+      notify.invalid();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       await api.auth.login({ identity, password, realm });
+      notify.ok('loginOk');
       router.replace(redirectTo);
     } catch (e) {
       setError(te(errorKey(e).key));
+      notify.fail(e);
     } finally {
       setBusy(false);
     }
@@ -273,13 +292,39 @@ export function LoginPanel({
         </Field>
         <Field id="password" label={t('password')} error={fieldErr.password}>
           {(a) => (
-            <TextInput
-              {...a}
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              maxLength={128}
-            />
+            <div className="relative">
+              <TextInput
+                {...a}
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                maxLength={128}
+                className="pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-control text-muted hover:text-ink"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                  {showPassword ? null : <path d="M3 3l18 18" />}
+                </svg>
+              </button>
+            </div>
           )}
         </Field>
         <Button type="submit" loading={busy} className="w-full">

@@ -9,6 +9,7 @@ import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { useLive } from '@/lib/use-live';
+import { useNotify } from '@/lib/use-notify';
 
 const STATUSES: SupportStatus[] = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const dt = (iso: string) => new Date(iso).toLocaleString('vi-VN');
@@ -16,6 +17,7 @@ const dt = (iso: string) => new Date(iso).toLocaleString('vi-VN');
 function Inbox() {
   const t = useTranslations('support');
   const { api } = useBackoffice();
+  const notify = useNotify();
   const [filter, setFilter] = useState<SupportStatus | ''>('');
   const [list, setList] = useState<SupportRequest[] | null>(null);
   const [selected, setSelected] = useState<SupportRequest | null>(null);
@@ -47,9 +49,11 @@ function Inbox() {
     try {
       setSelected(await api.admin.support.reply(selected.id, body.trim()));
       setBody('');
+      notify.ok('supportReplied');
       await load();
     } catch (e2) {
       setActionError(e2);
+      notify.fail(e2);
     } finally {
       setBusy(false);
     }
@@ -59,9 +63,11 @@ function Inbox() {
     setActionError(null);
     try {
       setSelected(await api.admin.support.setStatus(selected.id, status));
+      notify.ok('supportStatus');
       await load();
     } catch (e) {
       setActionError(e);
+      notify.fail(e);
     }
   }
 

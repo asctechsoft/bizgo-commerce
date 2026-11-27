@@ -7,6 +7,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
+import path from 'node:path';
 
 const mode = process.argv[2] ?? 'start';
 if (process.env.APP_ENV === 'production')
@@ -26,6 +27,7 @@ const env = {
   API_BASE_URL: 'http://localhost:4000',
   NEXT_PUBLIC_API_BASE_URL: 'http://localhost:4000',
   NEXT_PUBLIC_SITE_URL: 'http://localhost:3000',
+  MEDIA_DIR: process.env.MEDIA_DIR ?? path.join(process.cwd(), '.media-data'),
   OWNER_EMAIL: process.env.OWNER_EMAIL ?? 'owner@bizgo.local',
   OWNER_PASSWORD: process.env.OWNER_PASSWORD ?? 'Bz-Dev-Only-Pass-98765',
 };

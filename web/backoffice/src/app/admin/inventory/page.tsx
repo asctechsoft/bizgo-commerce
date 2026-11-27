@@ -8,10 +8,12 @@ import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { newKey } from '@/lib/api';
+import { useNotify } from '@/lib/use-notify';
 
 function Inventory() {
   const t = useTranslations('inventory');
   const { api } = useBackoffice();
+  const notify = useNotify();
   const [rows, setRows] = useState<InventoryRow[] | null>(null);
   const [warehouses, setWarehouses] = useState<{ id: string; code: string; name: string }[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -46,6 +48,7 @@ function Inventory() {
     const delta = Number(String(f.get('delta') ?? '').trim());
     if (!Number.isInteger(delta) || delta === 0) {
       setFormError(new Error('invalid'));
+      notify.invalid();
       return;
     }
     setBusy(true);
@@ -64,10 +67,12 @@ function Inventory() {
       );
       key.current = null;
       setDone(true);
+      notify.ok('inventoryAdjusted');
       form.reset();
       load();
     } catch (e2) {
       setFormError(e2);
+      notify.fail(e2);
     } finally {
       setBusy(false);
     }
@@ -85,9 +90,11 @@ function Inventory() {
       });
       form.reset();
       setDone(true);
+      notify.ok('warehouseCreated');
       loadWarehouses();
     } catch (e2) {
       setWhError(e2);
+      notify.fail(e2);
     }
   }
 
