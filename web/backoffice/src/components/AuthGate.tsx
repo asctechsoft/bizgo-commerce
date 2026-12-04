@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   createContext,
@@ -22,6 +23,8 @@ import {
 import { Button, ErrorState, Field, Loader, TextInput } from '@bizgo/ui-web';
 import { backofficeApi, errorKey } from '@/lib/api';
 import { useNotify } from '@/lib/use-notify';
+import { ChangePasswordForm } from './ChangePasswordForm';
+import { PasswordInput } from './PasswordInput';
 
 type BackRealm = Exclude<Realm, 'CUSTOMER'>;
 
@@ -99,6 +102,11 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
     );
   }
   if (!session) return null;
+  // A temporary password (new account or reset by the owner) must be replaced before anything else,
+  // MFA enrolment included. The API refuses every other call until then.
+  if (session.user.mustChangePassword) {
+    return <ForcedPasswordPanel api={api} onDone={() => void load()} onLogout={logout} />;
+  }
   if (session.mfa.required && !session.mfa.verified) {
     return (
       <MfaPanel
@@ -112,12 +120,34 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
   return <SessionCtx.Provider value={{ session, api, logout }}>{children}</SessionCtx.Provider>;
 }
 
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+export function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto my-10 w-full max-w-[480px] rounded-card border border-line bg-white p-6 shadow-card sm:p-8">
       <h1 className="mb-5 mt-0 text-2xl font-extrabold">{title}</h1>
       {children}
     </main>
+  );
+}
+
+function ForcedPasswordPanel({
+  api,
+  onDone,
+  onLogout,
+}: {
+  api: ApiClient;
+  onDone: () => void;
+  onLogout: () => void;
+}) {
+  const t = useTranslations('password');
+  const te = useTranslations();
+  return (
+    <Shell title={t('forcedTitle')}>
+      <p className="mt-0 text-[13px]">{t('forcedText')}</p>
+      <ChangePasswordForm api={api} forced onDone={onDone} />
+      <Button variant="ghost" className="mt-3 w-full" onClick={onLogout}>
+        {te('common.logout')}
+      </Button>
+    </Shell>
   );
 }
 
@@ -236,10 +266,13 @@ export function LoginPanel({
   realm,
   title,
   redirectTo,
+  forgotHref,
 }: {
   realm: BackRealm;
   title: string;
   redirectTo: string;
+  /** Where "Forgot password?" leads; omitted when the realm has no self-service recovery screen. */
+  forgotHref?: string;
 }) {
   const t = useTranslations('login');
   const te = useTranslations();
@@ -249,7 +282,6 @@ export function LoginPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
-  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -291,45 +323,18 @@ export function LoginPanel({
           {(a) => <TextInput {...a} name="identity" autoComplete="username" maxLength={254} />}
         </Field>
         <Field id="password" label={t('password')} error={fieldErr.password}>
-          {(a) => (
-            <div className="relative">
-              <TextInput
-                {...a}
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                maxLength={128}
-                className="pr-12"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                aria-pressed={showPassword}
-                className="absolute inset-y-0 right-0 grid w-12 place-items-center rounded-r-control text-muted hover:text-ink"
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-                  <circle cx="12" cy="12" r="3" />
-                  {showPassword ? null : <path d="M3 3l18 18" />}
-                </svg>
-              </button>
-            </div>
-          )}
+          {(a) => <PasswordInput {...a} name="password" autoComplete="current-password" />}
         </Field>
         <Button type="submit" loading={busy} className="w-full">
           {t('submit')}
         </Button>
+        {forgotHref ? (
+          <p className="mb-0 mt-4 text-center text-[13px]">
+            <Link href={forgotHref} className="font-semibold text-green underline">
+              {t('forgot')}
+            </Link>
+          </p>
+        ) : null}
       </form>
     </Shell>
   );

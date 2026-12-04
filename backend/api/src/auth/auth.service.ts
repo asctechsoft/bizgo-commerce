@@ -22,7 +22,14 @@ export interface ClientMeta {
 }
 
 export interface SessionSummary {
-  user: { id: string; displayName: string; roles: RoleCode[]; realm: SessionRealm };
+  user: {
+    id: string;
+    displayName: string;
+    roles: RoleCode[];
+    realm: SessionRealm;
+    /** Temporary password in use: the UI must send the user to the change-password screen. */
+    mustChangePassword: boolean;
+  };
   mfa: { required: boolean; enrolled: boolean; verified: boolean };
 }
 
@@ -326,7 +333,13 @@ export class AuthService {
     const enrolled = (await this.mfa.status(user.id)).enrolled;
     return {
       tokens,
-      user: { id: user.id, displayName: user.displayName, roles, realm: input.realm },
+      user: {
+        id: user.id,
+        displayName: user.displayName,
+        roles,
+        realm: input.realm,
+        mustChangePassword: user.mustChangePassword,
+      },
       mfa: { required: mfaRequired, enrolled, verified: false },
     };
   }
@@ -357,7 +370,13 @@ export class AuthService {
       ? await this.prisma.session.findUnique({ where: { id: sessionId } })
       : null;
     return {
-      user: { id: user.id, displayName: user.displayName, roles, realm },
+      user: {
+        id: user.id,
+        displayName: user.displayName,
+        roles,
+        realm,
+        mustChangePassword: user.mustChangePassword,
+      },
       mfa: {
         required: roles.some((r) => MFA_REQUIRED_ROLES.includes(r)) && realm !== 'CUSTOMER',
         enrolled: (await this.mfa.status(userId)).enrolled,
@@ -390,11 +409,15 @@ export class AuthService {
     if (!cred || !(await this.passwords.verify(cred.hash, input.currentPassword))) {
       throw new AppError('CREDENTIALS_INVALID', 'Mật khẩu hiện tại không đúng.');
     }
+    if (input.newPassword === input.currentPassword) {
+      throw new AppError('VALIDATION_ERROR', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+    }
     const ident = await this.prisma.identity.findFirst({ where: { userId } });
     assertPasswordPolicy(input.newPassword, ident?.valueNorm);
     const hash = await this.passwords.hash(input.newPassword);
     await this.prisma.$transaction(async (tx) => {
       await tx.passwordCredential.update({ where: { userId }, data: { hash } });
+      await tx.user.update({ where: { id: userId }, data: { mustChangePassword: false } });
       await this.audit.record(
         {
           actorId: userId,
@@ -479,6 +502,7 @@ export class AuthService {
         update: { hash },
         create: { userId: row.userId, hash },
       });
+      await tx.user.update({ where: { id: row.userId }, data: { mustChangePassword: false } });
       await this.audit.record(
         {
           actorId: row.userId,

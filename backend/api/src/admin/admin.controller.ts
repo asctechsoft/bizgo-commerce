@@ -20,7 +20,13 @@ import { Transform } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types';
-import { CurrentAuth, Realm, RequestMeta, RequirePermissions } from '../auth/decorators';
+import {
+  CurrentAuth,
+  Realm,
+  RequestMeta,
+  RequireFreshMfa,
+  RequirePermissions,
+} from '../auth/decorators';
 import {
   AdminProductsQueryDto,
   MediaOrderDto,
@@ -33,6 +39,8 @@ import { CatalogService } from '../catalog/catalog.service';
 import { MEDIA_MAX_BYTES } from '../catalog/media.storage';
 import { ProductAdminService } from '../catalog/product-admin.service';
 import { AdminService } from './admin.service';
+import { StaffCreateDto, StaffUpdateDto } from './staff.dto';
+import { StaffService } from './staff.service';
 
 type Meta = { ip: string | null; ua: string | null; requestId: string };
 interface UploadedImage {
@@ -67,6 +75,7 @@ export class AdminController {
     private readonly catalog: CatalogService,
     private readonly admin: AdminService,
     private readonly productAdmin: ProductAdminService,
+    private readonly staff: StaffService,
   ) {}
 
   @Get('categories')
@@ -210,8 +219,87 @@ export class AdminController {
   @ApiTags('Admin Users')
   @Get('users')
   @RequirePermissions('user:manage')
-  @ApiOperation({ summary: 'Staff users (PII-minimal list)' })
+  @ApiOperation({ summary: 'Staff directory (e-mail, role, status, MFA and password state)' })
   users() {
-    return this.admin.staffUsers();
+    return this.staff.list();
+  }
+
+  @ApiTags('Admin Users')
+  @Get('roles')
+  @RequirePermissions('user:manage')
+  @ApiOperation({ summary: 'Staff roles with the permissions the database grants them' })
+  roles() {
+    return this.staff.roles();
+  }
+
+  @ApiTags('Admin Users')
+  @Post('users')
+  @RequirePermissions('user:manage')
+  @RequireFreshMfa(300)
+  @ApiOperation({
+    summary:
+      'Create a staff account with a one-time temporary password (returned once, must be changed on first login)',
+  })
+  createUser(@CurrentAuth() a: AuthContext, @Body() dto: StaffCreateDto, @RequestMeta() m: Meta) {
+    return this.staff.create(a, dto, m);
+  }
+
+  @ApiTags('Admin Users')
+  @Patch('users/:id')
+  @RequirePermissions('user:manage')
+  @RequireFreshMfa(300)
+  @ApiOperation({ summary: 'Rename a staff member or change their role (role needs role:manage)' })
+  updateUser(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: StaffUpdateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.staff.update(a, id, dto, m);
+  }
+
+  @ApiTags('Admin Users')
+  @Post('users/:id/lock')
+  @HttpCode(200)
+  @RequirePermissions('user:manage')
+  @RequireFreshMfa(300)
+  @ApiOperation({ summary: 'Lock a staff account and sign it out everywhere' })
+  lockUser(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.staff.setStatus(a, id, 'SUSPENDED', m);
+  }
+
+  @ApiTags('Admin Users')
+  @Post('users/:id/unlock')
+  @HttpCode(200)
+  @RequirePermissions('user:manage')
+  @RequireFreshMfa(300)
+  @ApiOperation({ summary: 'Unlock a locked staff account' })
+  unlockUser(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.staff.setStatus(a, id, 'ACTIVE', m);
+  }
+
+  @ApiTags('Admin Users')
+  @Post('users/:id/reset-password')
+  @HttpCode(200)
+  @RequirePermissions('user:manage')
+  @RequireFreshMfa(300)
+  @ApiOperation({
+    summary:
+      'New one-time temporary password (returned once); signs the person out and forces a change',
+  })
+  resetUserPassword(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.staff.resetPassword(a, id, m);
   }
 }

@@ -7,6 +7,7 @@ import { safeEqual } from '../common/crypto';
 import { AuditService } from '../infra/audit.service';
 import { cookieNames, type AuthedRequest } from './auth.types';
 import {
+  ALLOW_PASSWORD_CHANGE,
   ALLOW_PENDING_MFA,
   FRESH_MFA_SECONDS,
   IS_PUBLIC,
@@ -69,7 +70,18 @@ export class AuthGuard implements CanActivate {
       }
     }
 
-    if (auth.mfaRequired && !auth.mfaVerifiedAt && !allowPendingMfa) {
+    // Temporary password: the owner of the account must choose their own before anything else, MFA
+    // enrolment included. Those few routes may then run on a session whose MFA is still pending.
+    const passwordChangeRoute =
+      this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE, targets) === true;
+    if (auth.mustChangePassword && !passwordChangeRoute) {
+      throw new AppError(
+        'PASSWORD_CHANGE_REQUIRED',
+        'Bạn đang dùng mật khẩu tạm. Vui lòng đặt mật khẩu mới để tiếp tục.',
+      );
+    }
+    const pendingMfaOk = allowPendingMfa || (auth.mustChangePassword && passwordChangeRoute);
+    if (auth.mfaRequired && !auth.mfaVerifiedAt && !pendingMfaOk) {
       throw new AppError('MFA_REQUIRED', 'Vui lòng hoàn tất xác thực hai lớp để tiếp tục.');
     }
     if (required.length > 0 && !required.every((p) => auth.permissions.has(p))) {

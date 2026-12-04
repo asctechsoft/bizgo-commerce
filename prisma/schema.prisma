@@ -70,6 +70,9 @@ model User {
   updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
   lastLoginAt DateTime?  @map("last_login_at") @db.Timestamptz(6)
   deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  /// Set when staff hand out a temporary password: every API except session/logout/password change is
+  /// refused until the user picks their own password (ADR-0019).
+  mustChangePassword Boolean @default(false) @map("must_change_password")
 
   identities         Identity[]
   passwordCredential PasswordCredential?

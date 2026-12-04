@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Algorithm, hash, verify } from '@node-rs/argon2';
 import { AppError } from '@bizgo/shared';
@@ -30,6 +31,26 @@ export function assertPasswordPolicy(password: string, identityHint?: string): v
     const local = identityHint.split('@')[0]?.toLowerCase() ?? '';
     if (local.length >= 4 && password.toLowerCase().includes(local)) {
       throw new AppError('VALIDATION_ERROR', 'Mật khẩu không được chứa thông tin đăng nhập.');
+    }
+  }
+}
+
+/** No 0/O/1/l/I: temporary passwords are read out loud or copied by hand. */
+const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+/**
+ * One-time password handed to a new or reset staff member (16 random characters, about 93 bits). It is
+ * shown once to the OWNER, stored only as a hash, and the account must replace it on first login.
+ */
+export function generateTemporaryPassword(identityHint?: string): string {
+  for (;;) {
+    let out = '';
+    for (let i = 0; i < 16; i++) out += TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)];
+    try {
+      assertPasswordPolicy(out, identityHint);
+      return out;
+    } catch {
+      // Policy rejects a draw only by freak chance (e.g. it contains the e-mail name): draw again.
     }
   }
 }

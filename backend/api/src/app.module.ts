@@ -8,6 +8,7 @@ import {
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
+import { StaffService } from './admin/staff.service';
 import { AuthModule } from './auth/auth.module';
 import { CartService } from './commerce/cart.service';
 import {
@@ -66,6 +67,7 @@ export class AppModule implements NestModule {
         ProductAdminService,
         MeService,
         AdminService,
+        StaffService,
         SettingsService,
         InventoryService,
         QuoteService,

@@ -41,6 +41,10 @@ export function errorKey(e: unknown): { key: string; requestId?: string; status?
       'INSUFFICIENT_STOCK',
       'IDEMPOTENCY_CONFLICT',
       'IDEMPOTENCY_IN_PROGRESS',
+      'PASSWORD_CHANGE_REQUIRED',
+      'ACCOUNT_PROTECTED',
+      'EMAIL_OR_PHONE_TAKEN',
+      'OTP_DELIVERY_NOT_CONFIGURED',
     ];
     return {
       key: known.includes(e.code) ? `errors.codes.${e.code}` : 'errors.generic',

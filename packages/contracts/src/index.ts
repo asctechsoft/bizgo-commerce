@@ -95,8 +95,51 @@ export interface PublicProductDetail extends PublicProduct {
 export type Realm = 'CUSTOMER' | 'ADMIN' | 'FACTORY';
 
 export interface SessionSummary {
-  user: { id: string; displayName: string; roles: string[]; realm: Realm };
+  user: {
+    id: string;
+    displayName: string;
+    roles: string[];
+    realm: Realm;
+    /** Temporary password in use: send the person to the change-password screen before anything else. */
+    mustChangePassword: boolean;
+  };
   mfa: { required: boolean; enrolled: boolean; verified: boolean };
+}
+
+/** Back-office staff roles an OWNER can hand out (ADR-0019). */
+export type StaffRoleCode =
+  | 'OWNER'
+  | 'SALES_CS'
+  | 'ACCOUNTANT'
+  | 'WAREHOUSE'
+  | 'FACTORY_MANAGER'
+  | 'FACTORY_STAFF';
+
+export interface StaffUser {
+  id: string;
+  email: string | null;
+  displayName: string;
+  status: 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION' | string;
+  role: StaffRoleCode | null;
+  roles: string[];
+  realms: string[];
+  lastLoginAt: string | null;
+  createdAt: string;
+  mustChangePassword: boolean;
+  mfaEnrolled: boolean;
+}
+
+export interface StaffRoleInfo {
+  code: StaffRoleCode;
+  realm: Realm;
+  mfaRequired: boolean;
+  permissions: string[];
+}
+
+export interface StaffCreateInput {
+  email: string;
+  displayName: string;
+  roleCode: StaffRoleCode;
 }
 
 export interface LoginResponse extends SessionSummary {
@@ -726,6 +769,10 @@ export function createApiClient(opts: ClientOptions) {
       session: async () => (await request<SessionSummary>('GET', '/v1/auth/session')).data,
       forgotPassword: async (b: { identity: string }) =>
         (await request<{ accepted: true }>('POST', '/v1/auth/password/forgot', b)).data,
+      resetPassword: async (b: { token: string; newPassword: string }) =>
+        (await request<{ reset: true }>('POST', '/v1/auth/password/reset', b)).data,
+      changePassword: async (b: { currentPassword: string; newPassword: string }) =>
+        (await request<{ changed: true }>('POST', '/v1/auth/password/change', b)).data,
       mfaEnroll: async () =>
         (await request<{ secret: string; otpauthUrl: string }>('POST', '/v1/auth/mfa/enroll')).data,
       mfaVerify: async (code: string) =>
@@ -814,6 +861,31 @@ export function createApiClient(opts: ClientOptions) {
       },
     },
     admin: {
+      staff: {
+        list: async () => (await request<StaffUser[]>('GET', '/v1/admin/users')).data,
+        roles: async () => (await request<StaffRoleInfo[]>('GET', '/v1/admin/roles')).data,
+        create: async (b: StaffCreateInput) =>
+          (
+            await request<{ user: StaffUser; temporaryPassword: string }>(
+              'POST',
+              '/v1/admin/users',
+              b,
+            )
+          ).data,
+        update: async (id: string, b: { displayName?: string; roleCode?: StaffRoleCode }) =>
+          (await request<StaffUser>('PATCH', `/v1/admin/users/${id}`, b)).data,
+        lock: async (id: string) =>
+          (await request<StaffUser>('POST', `/v1/admin/users/${id}/lock`)).data,
+        unlock: async (id: string) =>
+          (await request<StaffUser>('POST', `/v1/admin/users/${id}/unlock`)).data,
+        resetPassword: async (id: string) =>
+          (
+            await request<{ temporaryPassword: string }>(
+              'POST',
+              `/v1/admin/users/${id}/reset-password`,
+            )
+          ).data,
+      },
       dashboard: {
         sales: async (days = 7) =>
           (await request<DashboardSales>('GET', `/v1/admin/dashboard/sales${buildQuery({ days })}`))

@@ -12,6 +12,8 @@ export interface AuthContext {
   /** true when any held role is in MFA_REQUIRED_ROLES */
   mfaRequired: boolean;
   mfaVerifiedAt: Date | null;
+  /** Temporary password in use: only session / logout / password change are allowed (ADR-0019). */
+  mustChangePassword: boolean;
   csrfSecret: Buffer;
   viaCookie: boolean;
   ipHash: string | null;

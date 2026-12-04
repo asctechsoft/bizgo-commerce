@@ -159,6 +159,7 @@ export class SessionService {
       permissions,
       mfaRequired: roles.some((r) => MFA_REQUIRED_ROLES.includes(r)),
       mfaVerifiedAt: session.mfaVerifiedAt,
+      mustChangePassword: session.user.mustChangePassword,
       csrfSecret: Buffer.from(session.csrfSecret),
       viaCookie,
       ipHash: session.ipHash,

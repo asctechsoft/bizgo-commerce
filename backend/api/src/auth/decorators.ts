@@ -8,6 +8,13 @@ export const PERMISSIONS_REQUIRED = 'bizgo:permissions';
 export const ALLOW_PENDING_MFA = 'bizgo:allow-pending-mfa';
 export const FRESH_MFA_SECONDS = 'bizgo:fresh-mfa';
 export const SKIP_CSRF = 'bizgo:skip-csrf';
+export const ALLOW_PASSWORD_CHANGE = 'bizgo:allow-password-change';
+
+/**
+ * Reachable while the account still has a temporary password (session summary, logout, password change).
+ * Every other authenticated route answers 403 PASSWORD_CHANGE_REQUIRED.
+ */
+export const AllowPasswordChange = () => SetMetadata(ALLOW_PASSWORD_CHANGE, true);
 
 /** Route may be called without a session; if a session exists it is still resolved. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);

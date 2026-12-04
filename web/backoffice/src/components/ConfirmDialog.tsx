@@ -3,7 +3,14 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '@bizgo/ui-web';
 
-/** Small modal for destructive/state-changing confirmations. Esc and the backdrop cancel; focus is trapped and restored. */
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]';
+
+/**
+ * Small modal for destructive/state-changing confirmations, also used for short forms (the first field
+ * gets focus). Esc and the backdrop cancel; focus is trapped and restored. `hideCancel` turns it into an
+ * acknowledgement (a one-time secret was shown: there is nothing to cancel).
+ */
 export function ConfirmDialog({
   title,
   children,
@@ -11,6 +18,7 @@ export function ConfirmDialog({
   cancelLabel,
   tone = 'primary',
   busy,
+  hideCancel,
   onConfirm,
   onCancel,
 }: {
@@ -20,6 +28,7 @@ export function ConfirmDialog({
   cancelLabel: string;
   tone?: 'primary' | 'orange';
   busy?: boolean;
+  hideCancel?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -28,7 +37,10 @@ export function ConfirmDialog({
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    cancelRef.current?.focus();
+    const field = boxRef.current?.querySelector<HTMLElement>(
+      'input:not([disabled]), select:not([disabled])',
+    );
+    (field ?? cancelRef.current ?? boxRef.current?.querySelector<HTMLElement>('button'))?.focus();
     return () => prev?.focus?.();
   }, []);
 
@@ -39,7 +51,7 @@ export function ConfirmDialog({
       return;
     }
     if (e.key !== 'Tab') return;
-    const els = boxRef.current?.querySelectorAll<HTMLElement>('button:not([disabled])');
+    const els = boxRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
     if (!els || els.length === 0) return;
     const first = els[0] as HTMLElement;
     const last = els[els.length - 1] as HTMLElement;
@@ -72,15 +84,17 @@ export function ConfirmDialog({
         </h2>
         <div className="mt-2 text-[14px] text-ink">{children}</div>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            ref={cancelRef}
-            type="button"
-            disabled={busy}
-            onClick={onCancel}
-            className="inline-flex min-h-tap items-center justify-center rounded-control border border-line bg-white px-4 py-2 text-[13px] font-bold hover:bg-green-soft disabled:opacity-60"
-          >
-            {cancelLabel}
-          </button>
+          {hideCancel ? null : (
+            <button
+              ref={cancelRef}
+              type="button"
+              disabled={busy}
+              onClick={onCancel}
+              className="inline-flex min-h-tap items-center justify-center rounded-control border border-line bg-white px-4 py-2 text-[13px] font-bold hover:bg-green-soft disabled:opacity-60"
+            >
+              {cancelLabel}
+            </button>
+          )}
           <Button variant={tone} loading={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>

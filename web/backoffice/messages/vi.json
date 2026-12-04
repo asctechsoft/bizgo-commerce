@@ -24,7 +24,8 @@
     "submit": "Đăng nhập",
     "required": "Trường này là bắt buộc.",
     "emailInvalid": "Email chưa đúng định dạng (ví dụ: ten@congty.vn).",
-    "phoneInvalid": "Số điện thoại chưa đúng (ví dụ: 0912345678)."
+    "phoneInvalid": "Số điện thoại chưa đúng (ví dụ: 0912345678).",
+    "forgot": "Quên mật khẩu?"
   },
   "mfa": {
     "title": "Xác thực hai lớp",
@@ -64,7 +65,8 @@
     "revenue": "Doanh thu & Lợi nhuận",
     "reports": "Báo cáo bán hàng",
     "accounts": "Tài khoản & Phân quyền",
-    "settings": "Cài đặt"
+    "settings": "Cài đặt",
+    "account": "Đổi mật khẩu"
   },
   "dashboard": {
     "title": "Tổng quan",
@@ -323,7 +325,11 @@
       "NOT_FOUND": "Không tìm thấy dữ liệu.",
       "INSUFFICIENT_STOCK": "Không đủ tồn kho.",
       "IDEMPOTENCY_CONFLICT": "Khóa yêu cầu bị trùng. Vui lòng thử lại.",
-      "IDEMPOTENCY_IN_PROGRESS": "Yêu cầu đang được xử lý."
+      "IDEMPOTENCY_IN_PROGRESS": "Yêu cầu đang được xử lý.",
+      "PASSWORD_CHANGE_REQUIRED": "Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu mới để tiếp tục.",
+      "ACCOUNT_PROTECTED": "Thao tác này bị chặn để bảo vệ tài khoản chủ sở hữu hoặc chính bạn.",
+      "EMAIL_OR_PHONE_TAKEN": "Email này đã được dùng cho một tài khoản khác.",
+      "OTP_DELIVERY_NOT_CONFIGURED": "Hệ thống chưa cấu hình kênh gửi email/SMS nên chưa gửi được liên kết. Hãy nhờ chủ cửa hàng cấp lại mật khẩu tạm."
     }
   },
   "stepUp": {
@@ -685,6 +691,134 @@
     "mediaAdded": "Đã thêm ảnh.",
     "mediaUpdated": "Đã cập nhật nhãn ảnh.",
     "mediaOrdered": "Đã đổi thứ tự ảnh.",
-    "mediaRemoved": "Đã xóa ảnh."
+    "mediaRemoved": "Đã xóa ảnh.",
+    "passwordChanged": "Đã đổi mật khẩu.",
+    "staffCreated": "Đã tạo tài khoản nhân viên.",
+    "staffUpdated": "Đã cập nhật nhân viên.",
+    "staffLocked": "Đã khóa tài khoản.",
+    "staffUnlocked": "Đã mở khóa tài khoản.",
+    "staffPasswordReset": "Đã cấp mật khẩu tạm mới."
+  },
+  "password": {
+    "forcedTitle": "Đặt mật khẩu mới",
+    "forcedText": "Bạn đang dùng mật khẩu tạm do chủ cửa hàng cấp. Hãy đặt mật khẩu riêng của bạn để tiếp tục.",
+    "currentTemp": "Mật khẩu tạm",
+    "current": "Mật khẩu hiện tại",
+    "next": "Mật khẩu mới",
+    "again": "Nhập lại mật khẩu mới",
+    "hint": "Ít nhất 10 ký tự, không chứa tên đăng nhập và không quá phổ biến.",
+    "submit": "Đổi mật khẩu",
+    "forcedSubmit": "Lưu mật khẩu mới",
+    "show": "Hiện mật khẩu",
+    "hide": "Ẩn mật khẩu",
+    "required": "Trường này là bắt buộc.",
+    "passwordShort": "Mật khẩu phải có ít nhất 10 ký tự.",
+    "passwordLong": "Mật khẩu tối đa 128 ký tự.",
+    "passwordHasLogin": "Mật khẩu không được chứa tên đăng nhập.",
+    "sameAsCurrent": "Mật khẩu mới phải khác mật khẩu hiện tại.",
+    "mismatch": "Hai mật khẩu chưa khớp."
+  },
+  "account": {
+    "title": "Tài khoản của tôi",
+    "passwordTitle": "Đổi mật khẩu",
+    "passwordText": "Các thiết bị khác đang đăng nhập bằng tài khoản này sẽ bị đăng xuất."
+  },
+  "forgot": {
+    "title": "Quên mật khẩu",
+    "text": "Nhập email đăng nhập. Nếu tài khoản tồn tại, hệ thống gửi liên kết đặt lại mật khẩu (có hiệu lực 30 phút).",
+    "email": "Email đăng nhập",
+    "emailInvalid": "Email chưa đúng định dạng (ví dụ: ten@congty.vn).",
+    "submit": "Gửi liên kết",
+    "back": "Quay lại đăng nhập",
+    "sentTitle": "Đã ghi nhận yêu cầu",
+    "sentText": "Nếu email đúng, bạn sẽ nhận được liên kết đặt lại mật khẩu. Không thấy thư? Hãy kiểm tra thư rác hoặc nhờ chủ cửa hàng cấp lại mật khẩu tạm."
+  },
+  "reset": {
+    "title": "Đặt lại mật khẩu",
+    "token": "Mã trong liên kết",
+    "tokenHint": "Dán mã nếu liên kết không tự điền.",
+    "tokenInvalid": "Mã đặt lại mật khẩu chưa đúng.",
+    "submit": "Đặt lại mật khẩu",
+    "doneTitle": "Đã đặt lại mật khẩu",
+    "doneText": "Bạn có thể đăng nhập bằng mật khẩu mới. Các thiết bị cũ đã bị đăng xuất.",
+    "goLogin": "Đến trang đăng nhập"
+  },
+  "accounts": {
+    "title": "Tài khoản & Phân quyền",
+    "subtitle": "Tạo tài khoản nhân viên, phân vai trò và khóa khi cần.",
+    "forbidden": "Chỉ chủ sở hữu mới quản lý được tài khoản nhân viên.",
+    "empty": "Chưa có nhân viên nào.",
+    "add": "Thêm nhân viên",
+    "you": "Bạn",
+    "noEmail": "(chưa có email)",
+    "mustChange": "Chờ đổi mật khẩu",
+    "mfaOn": "Đã bật MFA",
+    "mfaPending": "Chưa bật MFA",
+    "mfaRequired": "Bắt buộc MFA",
+    "lastLogin": "Đăng nhập gần nhất",
+    "never": "Chưa đăng nhập",
+    "edit": "Sửa",
+    "lock": "Khóa",
+    "unlock": "Mở khóa",
+    "resetPassword": "Cấp lại mật khẩu",
+    "cancel": "Hủy",
+    "save": "Lưu thay đổi",
+    "email": "Email đăng nhập",
+    "emailInvalid": "Email chưa đúng định dạng (ví dụ: ten@congty.vn).",
+    "name": "Tên hiển thị",
+    "nameInvalid": "Tên cần từ 2 đến 100 ký tự.",
+    "role": "Vai trò",
+    "roleChangeWarning": "Đổi vai trò sẽ đăng xuất người này khỏi mọi thiết bị.",
+    "createTitle": "Thêm nhân viên",
+    "createSubmit": "Tạo tài khoản",
+    "createHint": "Hệ thống tạo mật khẩu tạm một lần. Người dùng phải đổi ngay khi đăng nhập lần đầu.",
+    "editTitle": "Sửa nhân viên",
+    "lockTitle": "Khóa tài khoản?",
+    "lockText": "{name} sẽ bị đăng xuất ngay và không đăng nhập lại được cho tới khi bạn mở khóa.",
+    "lockConfirm": "Khóa tài khoản",
+    "unlockTitle": "Mở khóa tài khoản?",
+    "unlockText": "{name} sẽ đăng nhập lại được bằng mật khẩu hiện tại.",
+    "unlockConfirm": "Mở khóa",
+    "resetTitle": "Cấp lại mật khẩu tạm?",
+    "resetText": "Mật khẩu cũ mất hiệu lực, {name} bị đăng xuất khỏi mọi thiết bị và phải đặt mật khẩu mới khi đăng nhập.",
+    "resetConfirm": "Cấp mật khẩu tạm",
+    "secretTitle": "Mật khẩu tạm",
+    "secretText": "Gửi thông tin này cho {name}. Họ phải đổi mật khẩu ngay khi đăng nhập lần đầu.",
+    "tempPassword": "Mật khẩu tạm",
+    "loginAt": "Đăng nhập tại",
+    "copy": "Sao chép mật khẩu",
+    "copied": "Đã sao chép",
+    "secretWarning": "Mật khẩu chỉ hiện một lần này. Đóng cửa sổ là không xem lại được; nếu mất, hãy cấp lại mật khẩu tạm.",
+    "secretDone": "Đã lưu, đóng",
+    "rolesTitle": "Vai trò và quyền hạn",
+    "permissionCount": "{n} quyền được cấp",
+    "status": {
+      "ACTIVE": "Đang hoạt động",
+      "SUSPENDED": "Đã khóa",
+      "PENDING_VERIFICATION": "Chưa xác thực"
+    },
+    "realm": {
+      "ADMIN": "Trang quản trị",
+      "FACTORY": "Cổng xưởng",
+      "CUSTOMER": "Khách hàng"
+    },
+    "roles": {
+      "OWNER": "Chủ sở hữu",
+      "SALES_CS": "Bán hàng / CSKH",
+      "ACCOUNTANT": "Kế toán",
+      "WAREHOUSE": "Thủ kho",
+      "FACTORY_MANAGER": "Quản lý xưởng",
+      "FACTORY_STAFF": "Nhân viên xưởng",
+      "CUSTOMER": "Khách hàng",
+      "WHOLESALE_CUSTOMER": "Khách sỉ"
+    },
+    "roleText": {
+      "OWNER": "Toàn quyền: sản phẩm, giá, đơn hàng, tiền, tài khoản và cài đặt.",
+      "SALES_CS": "Xử lý đơn, khách hàng, báo giá và hỗ trợ. Không xem giá vốn.",
+      "ACCOUNTANT": "Giá vốn, thanh toán, hoàn tiền, đối soát và nhật ký.",
+      "WAREHOUSE": "Xem và điều chỉnh tồn kho, kiểm kê.",
+      "FACTORY_MANAGER": "Xưởng: nhận và xử lý đơn được giao, tồn kho, giao hàng. Không thấy giá bán.",
+      "FACTORY_STAFF": "Xưởng: soạn hàng, đóng gói, bàn giao. Không thấy giá bán."
+    }
   }
 }

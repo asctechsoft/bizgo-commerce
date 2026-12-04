@@ -886,7 +886,187 @@
             "bearer": []
           }
         ],
-        "summary": "Staff users (PII-minimal list)",
+        "summary": "Staff directory (e-mail, role, status, MFA and password state)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      },
+      "post": {
+        "operationId": "AdminController_createUser",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a staff account with a one-time temporary password (returned once, must be changed on first login)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      }
+    },
+    "/v1/admin/roles": {
+      "get": {
+        "operationId": "AdminController_roles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Staff roles with the permissions the database grants them",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}": {
+      "patch": {
+        "operationId": "AdminController_updateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename a staff member or change their role (role needs role:manage)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/lock": {
+      "post": {
+        "operationId": "AdminController_lockUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lock a staff account and sign it out everywhere",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/unlock": {
+      "post": {
+        "operationId": "AdminController_unlockUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unlock a locked staff account",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/reset-password": {
+      "post": {
+        "operationId": "AdminController_resetUserPassword",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "New one-time temporary password (returned once); signs the person out and forces a change",
         "tags": [
           "Admin Catalog",
           "Admin Users"
@@ -3362,7 +3542,7 @@
             "bearer": []
           }
         ],
-        "summary": "Change password (re-auth with current); revokes other sessions",
+        "summary": "Change password (re-auth with current); revokes other sessions; clears a temporary-password flag",
         "tags": [
           "Auth"
         ]
@@ -3564,6 +3744,58 @@
           "verified": {
             "type": "boolean",
             "description": "true = a staff member confirmed this is a real photo"
+          }
+        }
+      },
+      "StaffCreateDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Sign-in e-mail (lower-cased by the server)"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "SALES_CS",
+              "ACCOUNTANT",
+              "WAREHOUSE",
+              "FACTORY_MANAGER",
+              "FACTORY_STAFF"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "displayName",
+          "roleCode"
+        ]
+      },
+      "StaffUpdateDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "roleCode": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "SALES_CS",
+              "ACCOUNTANT",
+              "WAREHOUSE",
+              "FACTORY_MANAGER",
+              "FACTORY_STAFF"
+            ],
+            "description": "Needs role:manage"
           }
         }
       },

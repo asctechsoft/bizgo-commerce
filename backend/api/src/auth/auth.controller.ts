@@ -7,7 +7,15 @@ import { Inject } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/env';
 import { AuthService, type LoginResult } from './auth.service';
 import { cookieNames, type AuthContext, type AuthedRequest } from './auth.types';
-import { AllowPendingMfa, CurrentAuth, Public, Realm, RequestMeta, SkipCsrf } from './decorators';
+import {
+  AllowPasswordChange,
+  AllowPendingMfa,
+  CurrentAuth,
+  Public,
+  Realm,
+  RequestMeta,
+  SkipCsrf,
+} from './decorators';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
@@ -136,6 +144,7 @@ export class AuthController {
   @HttpCode(200)
   @Realm('CUSTOMER', 'ADMIN', 'FACTORY')
   @AllowPendingMfa()
+  @AllowPasswordChange()
   @ApiBearerAuth()
   async logout(
     @CurrentAuth() auth: AuthContext,
@@ -150,6 +159,7 @@ export class AuthController {
   @Get('session')
   @Realm('CUSTOMER', 'ADMIN', 'FACTORY')
   @AllowPendingMfa()
+  @AllowPasswordChange()
   @ApiOperation({
     summary: 'Current session summary (realm, roles, MFA state). UX only; API stays the authority.',
   })
@@ -208,8 +218,12 @@ export class AuthController {
   @Post('password/change')
   @HttpCode(200)
   @Realm('CUSTOMER', 'ADMIN', 'FACTORY')
+  @AllowPasswordChange()
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Change password (re-auth with current); revokes other sessions' })
+  @ApiOperation({
+    summary:
+      'Change password (re-auth with current); revokes other sessions; clears a temporary-password flag',
+  })
   async change(
     @Body() dto: ChangePasswordDto,
     @CurrentAuth() auth: AuthContext,
