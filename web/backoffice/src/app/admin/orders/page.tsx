@@ -34,6 +34,7 @@ import { IconCart, IconEye, IconSearch, Thumb } from '@/components/ProductBits';
 import { errorKey } from '@/lib/api';
 import { dateTimeText, numText, vndText } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
+import { useLiveSearch } from '@/lib/use-live-search';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 const PAYMENTS = ['COD', 'BANK_TRANSFER', 'PAID', 'UNPAID'] as const;
@@ -154,9 +155,12 @@ function OrdersScreen() {
   const [data, setData] = useState<Page<AdminOrderListItem> | null>(null);
   const [error, setError] = useState<{ text: string; requestId?: string } | null>(null);
   const [n, setN] = useState(0);
-  const [searchText, setSearchText] = useState(search);
+  const {
+    text: searchText,
+    setText: setSearchText,
+    submit: submitSearch,
+  } = useLiveSearch(search, (value) => setParam({ search: value }));
   useLive(() => setN((x) => x + 1));
-  useEffect(() => setSearchText(search), [search]);
 
   useEffect(() => {
     api.admin.orders.summary().then(setSummary, () => setSummary(null));
@@ -344,7 +348,7 @@ function OrdersScreen() {
         className="mt-3 grid grid-cols-1 gap-3 rounded-card border border-line bg-white p-3 sm:grid-cols-2 min-[1280px]:grid-cols-[repeat(2,minmax(0,1fr))_repeat(2,minmax(0,1fr))_minmax(0,1.4fr)_auto]"
         onSubmit={(e) => {
           e.preventDefault();
-          setParam({ search: searchText.trim() });
+          submitSearch();
         }}
       >
         {(

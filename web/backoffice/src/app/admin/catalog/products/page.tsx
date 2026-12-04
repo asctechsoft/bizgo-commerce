@@ -22,6 +22,7 @@ import {
 import { useBackoffice } from '@/components/AuthGate';
 import { dateTimeText, numText, priceRangeText } from '@/lib/format';
 import { errorKey } from '@/lib/api';
+import { useLiveSearch } from '@/lib/use-live-search';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 const STATUSES = ['DRAFT', 'UNDER_REVIEW', 'ACTIVE', 'PAUSED', 'ARCHIVED'] as const;
@@ -108,9 +109,11 @@ function ProductsScreen() {
   const [data, setData] = useState<Page<AdminProduct> | null>(null);
   const [error, setError] = useState<{ text: string; requestId?: string } | null>(null);
   const [reload, setReload] = useState(0);
-  const [searchText, setSearchText] = useState(search);
-
-  useEffect(() => setSearchText(search), [search]);
+  const {
+    text: searchText,
+    setText: setSearchText,
+    submit: submitSearch,
+  } = useLiveSearch(search, (value) => setParam({ search: value }));
 
   useEffect(() => {
     api.admin.categories().then(setCats, () => undefined);
@@ -211,7 +214,7 @@ function ProductsScreen() {
         className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1280px]:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto]"
         onSubmit={(e) => {
           e.preventDefault();
-          setParam({ search: searchText.trim() });
+          submitSearch();
         }}
       >
         <div className="sm:col-span-2 min-[1280px]:col-span-1">

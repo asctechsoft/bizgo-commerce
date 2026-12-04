@@ -72,7 +72,7 @@ export function Field({
       </label>
       {children({ id, 'aria-invalid': !!error, 'aria-describedby': describedBy })}
       {hint && !error ? (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
+        <p id={`${id}-hint`} className="mb-0 mt-2 text-xs leading-snug text-muted">
           {hint}
         </p>
       ) : null}
@@ -92,8 +92,12 @@ export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputE
   return <input {...rest} className={cx(INPUT, className)} />;
 }
 
+/** Own chevron (not the browser's) so the arrow keeps a fixed gap from the border and never sits under the text. */
+const SELECT =
+  "appearance-none truncate bg-[length:16px_16px] bg-[right_12px_center] bg-no-repeat pr-10 bg-[url('data:image/svg+xml;utf8,<svg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2020%2020%22%20fill=%22none%22%20stroke=%22%23556%22%20stroke-width=%222%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22><path%20d=%22M5%208l5%205%205-5%22/></svg>')]";
+
 export function SelectInput({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...rest} className={cx(INPUT, className)} />;
+  return <select {...rest} className={cx(INPUT, SELECT, className)} />;
 }
 
 export function Skeleton({ className }: { className?: string }) {
