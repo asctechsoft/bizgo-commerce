@@ -26,5 +26,8 @@ You are the lead full-stack engineer implementing BizGo from source artifacts, N
 Start with `PHASE 0` assessment: produce gap list, ADRs, schema/ERD, backend state diagrams, OpenAPI draft, phased TODO, list of BLOCKED_DECISION. Do not write full application in one go.
 Then implement vertical slices Phase 1 onward with small commits, migrations, tests and clear Done criteria. At each phase finish report: files changed, migrations, routes/API built, commands/tests/results, screenshots viewport checks, deviations/risks, next steps. Ask for business approval ONLY when a specific blocked real-world decision is necessary; continue other safe work.
 
+## Development process
+Every non-trivial change follows `docs/process/DEV_WORKFLOW.md`: plan → build context → implement → test → review → quality gate, recorded as a Development Package in `docs/dev-packages/DP-NNN-<slug>/` (`pnpm dp:new <slug> "<Title>"`). Run `pnpm gate` (CI-equivalent) before declaring work ready. AI never approves its own review or marks a package DONE; a human does.
+
 ## First command prompt for human
 Read all BizGo handoff sources and execute only Phase 0 architecture analysis. Produce ADR, ERD, permission matrix, OpenAPI skeleton, state transitions, and refined tasks. No production integration or invented commercial data. Then implement Phase 1 once reviewed.

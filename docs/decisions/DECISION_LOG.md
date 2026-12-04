@@ -62,3 +62,14 @@
 - PII: the phone is masked unless the caller holds `pii:read`, and phone search is ignored without it (no digit-by-digit probing). Name search tries as-typed/lower/UPPER/Title spellings because Postgres only folds ASCII case under many locales (Đ/đ).
 - Not built, no data/owner decision: sales-channel column and filter (single storefront), staff-created orders ("Tạo đơn hàng"), Excel export, bulk selection.
 - Revenue and growth reuse the overview rules (no test/draft/cancelled/failed/returned orders). Quick view and detail page can print only their own area (`data-print-area`).
+
+## ADR-0019 — Staff accounts, forced password change and recovery (2026-12-01)
+- Context: the owner could not sign in to the back-office, had no way to recover a password, no first-login password change and no way to create more staff accounts with roles. Only the CLI owner bootstrap existed.
+- Decision (migration M005, `users.must_change_password`):
+  - **Forced change.** Accounts created or reset by the OWNER carry `must_change_password`. While set, the auth guard answers `403 PASSWORD_CHANGE_REQUIRED` for everything except session read, logout and `POST /v1/auth/password/change`. A session that still needs MFA enrolment may call those routes only, so the order is: change password first, then enrol MFA. Changing the password clears the flag and revokes the account's other sessions.
+  - **Staff management** (`/v1/admin/users…` and `/v1/admin/roles`, OWNER only: `user:manage` + `role:manage`, fresh-MFA step-up): create, update role/name/phone, lock, unlock, reset password. Staff roles only (OWNER, SALES_CS, ACCOUNTANT, WAREHOUSE, FACTORY_MANAGER, FACTORY_STAFF); the role catalogue stays fixed, there is no per-permission editor. Realm follows the role.
+  - **Temporary passwords** are generated server-side, shown to the OWNER once in the API response, stored only hashed, never logged or audited. The OWNER hands them over out of band.
+  - **Protection rules.** An actor cannot lock, demote or reset themselves through this API (use change-password), and the last active OWNER can never be locked or demoted (`ACCOUNT_PROTECTED`). Role change, lock and password reset revoke that user's sessions. Every write is audited with ids and changed fields, no secrets.
+  - **Forgot / reset password** UI added for admin; the API already issued reset tokens. Delivery uses the OTP transport: dev console in development, **503 `OTP_DELIVERY_NOT_CONFIGURED` in production** until an e-mail/SMS provider is chosen (**BLOCKED_DECISION D15**). The UI says so instead of pretending a message was sent. The response never reveals whether the e-mail exists.
+- Not changed: MFA for OWNER/ACCOUNTANT stays mandatory. MFA reset/recovery remains **D20** (blocked); a lost authenticator still needs a developer-assisted procedure.
+- Reverting: the migration only adds a defaulted column; the guard rule is a single check on the flag.

@@ -60,3 +60,15 @@
 - [ ] No admin/factory/customer cross-tenant resource leak
 - [ ] Every mutation has validation; sensitive ones have idempotency/audit
 - [ ] Happy and unhappy cases covered by tests; dev demo never masquerades as production
+
+## Status addendum (2026-12-04) — read before trusting the phase lists above
+The phase checklists above were written early and are partly stale (e.g. admin order/product screens and customer order screens now exist). Source of truth for what was built after Phase 2, with its limits, is the ADR list in `docs/decisions/DECISION_LOG.md`:
+- ADR-0015 order fulfilment flow, support threads, SSE realtime (M003)
+- ADR-0016 guide articles, site info, public inquiries (M004)
+- ADR-0017 back-office product maintenance, media storage
+- ADR-0018 back-office order list
+- ADR-0019 staff accounts, forced password change, forgot/reset password (M005) — package `docs/dev-packages/DP-001-staff-accounts-password/`
+
+Still blocked on owner decisions (nothing invented): D15 e-mail/SMS provider (password reset links, OTP delivery in production), D20 MFA recovery, D10/D11 object storage, D21–D23 contact/wholesale/lead handling.
+
+From now on each change is tracked as a Development Package (`docs/process/DEV_WORKFLOW.md`); tick boxes here only when a package's `GATE_RESULT.md` is PASS and its `REVIEW.md` is human-approved.

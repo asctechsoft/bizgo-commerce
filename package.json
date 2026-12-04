@@ -21,7 +21,9 @@
     "db:seed": "pnpm --filter @bizgo/db seed",
     "owner:bootstrap": "pnpm --filter @bizgo/api owner:bootstrap",
     "stack:build": "node scripts/dev-stack.mjs build",
-    "stack:start": "node scripts/dev-stack.mjs start"
+    "stack:start": "node scripts/dev-stack.mjs start",
+    "gate": "node scripts/gate.mjs",
+    "dp:new": "node scripts/dev-package.mjs new"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",
