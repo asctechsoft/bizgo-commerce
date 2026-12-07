@@ -5,8 +5,10 @@ import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { DevConsoleTransport, MessageTransport, UnconfiguredTransport } from './message-transport';
+import { FirebaseKeySource, FirebaseTokenService, GoogleKeySource } from './firebase-token.service';
 import { MfaService } from './mfa.service';
 import { OtpService } from './otp.service';
+import { MailerFactory, NodemailerFactory, SmtpTransport } from './smtp-transport';
 import { PasswordService } from './password.service';
 import { SessionService } from './session.service';
 
@@ -18,14 +20,26 @@ import { SessionService } from './session.service';
     OtpService,
     MfaService,
     AuthService,
+    FirebaseTokenService,
+    { provide: FirebaseKeySource, useClass: GoogleKeySource },
     DevConsoleTransport,
     UnconfiguredTransport,
+    SmtpTransport,
+    { provide: MailerFactory, useClass: NodemailerFactory },
     {
-      // Real providers are blocked on D15. Dev console only when explicitly enabled outside production.
+      // Real e-mail when SMTP is configured (ADR-0022). Otherwise the dev console, only when explicitly enabled
+      // outside production. Otherwise nothing: fail closed. SMS is still blocked on D15.
       provide: MessageTransport,
-      inject: [APP_CONFIG, DevConsoleTransport, UnconfiguredTransport],
-      useFactory: (config: AppConfig, dev: DevConsoleTransport, none: UnconfiguredTransport) =>
-        config.DEV_OTP_CONSOLE && !config.isProduction ? dev : none,
+      inject: [APP_CONFIG, SmtpTransport, DevConsoleTransport, UnconfiguredTransport],
+      useFactory: (
+        config: AppConfig,
+        smtp: SmtpTransport,
+        dev: DevConsoleTransport,
+        none: UnconfiguredTransport,
+      ) => {
+        if (smtp.isConfigured()) return smtp;
+        return config.DEV_OTP_CONSOLE && !config.isProduction ? dev : none;
+      },
     },
     { provide: APP_GUARD, useClass: AuthGuard },
   ],

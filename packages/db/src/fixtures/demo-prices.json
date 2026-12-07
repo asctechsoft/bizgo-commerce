@@ -83,5 +83,20 @@
     "80": 19000,
     "81": 26000,
     "82": 33000
+  },
+  "_compareAtComment": "DEMO ONLY (dev fixtures). Key = source_index, value = illustrative \"original\" price in VND shown struck through. Applied only to demo SKUs whose price is still the demo price; prices set in the back-office are never touched.",
+  "compareAt": {
+    "1": 31000,
+    "2": 37000,
+    "3": 45500,
+    "4": 52500,
+    "5": 64000,
+    "6": 68000,
+    "7": 85000,
+    "9": 31000,
+    "10": 37000,
+    "12": 53500,
+    "14": 76500,
+    "17": 29000
   }
 }

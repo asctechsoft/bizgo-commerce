@@ -180,10 +180,28 @@ function ProductsScreen() {
           </li>
         </ol>
       </nav>
-      <h1 className="m-0 mt-2 text-[34px] font-extrabold leading-tight max-sm:text-[26px]">
-        {t('title')}
-      </h1>
-      <p className="mt-1 max-w-2xl text-[14px] text-muted">{t('subtitle')}</p>
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="m-0 text-[34px] font-extrabold leading-tight max-sm:text-[26px]">
+            {t('title')}
+          </h1>
+          <p className="mt-1 max-w-2xl text-[14px] text-muted">{t('subtitle')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/catalog/categories"
+            className="inline-flex min-h-tap items-center rounded-control border border-green bg-white px-4 text-[13px] font-bold text-green hover:bg-green-mint"
+          >
+            {t('manageCategories')}
+          </Link>
+          <Link
+            href="/admin/catalog/products/new"
+            className="inline-flex min-h-tap items-center rounded-control bg-green px-4 text-[13px] font-bold text-white hover:bg-green-deep"
+          >
+            + {t('addProduct')}
+          </Link>
+        </div>
+      </div>
 
       <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatCard

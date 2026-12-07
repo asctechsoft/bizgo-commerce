@@ -14,6 +14,8 @@ export interface TestSkuInput {
   netWeightG?: number;
   storageClass?: StorageClass;
   priceVnd?: bigint;
+  /** Display-only original price (must be higher than priceVnd). */
+  compareAtVnd?: bigint;
   costVnd?: bigint;
   stock?: bigint;
   minQty?: number;
@@ -71,6 +73,7 @@ export async function createTestSku(prisma: PrismaClient, input: TestSkuInput) {
         channel: 'RETAIL',
         minQty: 1,
         unitPriceVnd: input.priceVnd,
+        ...(input.compareAtVnd === undefined ? {} : { compareAtVnd: input.compareAtVnd }),
         validFrom: now,
       },
     });

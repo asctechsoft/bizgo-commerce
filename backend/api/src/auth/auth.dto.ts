@@ -47,6 +47,20 @@ export class LoginDto {
   realm?: 'CUSTOMER' | 'ADMIN' | 'FACTORY';
 }
 
+export class FirebaseLoginDto {
+  @ApiProperty({ description: 'Firebase ID token obtained by the browser after Google sign-in' })
+  @IsString()
+  @MaxLength(8192)
+  idToken!: string;
+
+  @ApiPropertyOptional({
+    description: 'Must be true the first time (account creation): consent to terms and privacy',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acceptTerms?: boolean;
+}
+
 export class RefreshDto {
   @ApiPropertyOptional({
     description: 'Required for bearer (mobile) clients; web uses the refresh cookie',

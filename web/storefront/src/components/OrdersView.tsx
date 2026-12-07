@@ -33,7 +33,7 @@ const GROUPS: OrderGroup[] = [
   'cancelled',
 ];
 
-function useLabels() {
+export function useLabels() {
   const t = useTranslations('orders');
   return {
     status: (s: string) => (t.has(`statusLabels.${s}`) ? t(`statusLabels.${s}`) : s),
@@ -46,7 +46,7 @@ function useLabels() {
   };
 }
 
-function Chip({ group, children }: { group: OrderGroup; children: React.ReactNode }) {
+export function Chip({ group, children }: { group: OrderGroup; children: React.ReactNode }) {
   return (
     <span
       className={`inline-block rounded-full px-3 py-1 text-[11px] font-bold ${GROUP_TONE[group]}`}
@@ -56,7 +56,7 @@ function Chip({ group, children }: { group: OrderGroup; children: React.ReactNod
   );
 }
 
-function Thumb({ src, name }: { src: string | null; name: string }) {
+export function Thumb({ src, name }: { src: string | null; name: string }) {
   return (
     <span className="relative inline-grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-[10px] bg-green-soft">
       {src ? (

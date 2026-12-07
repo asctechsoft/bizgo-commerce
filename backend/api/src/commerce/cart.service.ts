@@ -11,6 +11,7 @@ export interface CartDto {
     sku: string;
     name: string;
     packLabel: string;
+    imageUrl: string | null;
     quantity: number;
     /** informational only; checkout always re-prices on the server */
     unitPriceVnd: number | null;
@@ -43,7 +44,9 @@ export class CartService {
           include: {
             variant: {
               include: {
-                product: true,
+                product: {
+                  include: { media: { orderBy: { sortOrder: 'asc' }, take: 1 } },
+                },
                 priceRules: { where: { channel: 'RETAIL' } },
                 balances: true,
               },
@@ -65,6 +68,7 @@ export class CartService {
           sku: v.sku,
           name: v.product.displayName,
           packLabel: v.packLabel,
+          imageUrl: v.product.media[0]?.storageKey ?? null,
           quantity: i.quantity,
           unitPriceVnd: price === null ? null : vndToJson(price),
           available:

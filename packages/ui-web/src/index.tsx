@@ -52,12 +52,15 @@ export function Field({
   label,
   error,
   hint,
+  inline,
   children,
 }: {
   id: string;
   label: string;
   error?: string | undefined;
   hint?: string | undefined;
+  /** From `sm` up, put the label beside the control (label column + control column). */
+  inline?: boolean;
   children: (aria: {
     id: string;
     'aria-invalid': boolean;
@@ -65,11 +68,8 @@ export function Field({
   }) => ReactNode;
 }) {
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
-  return (
-    <div className="mb-4">
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-semibold text-ink">
-        {label}
-      </label>
+  const body = (
+    <>
       {children({ id, 'aria-invalid': !!error, 'aria-describedby': describedBy })}
       {hint && !error ? (
         <p id={`${id}-hint`} className="mb-0 mt-2 text-xs leading-snug text-muted">
@@ -81,6 +81,17 @@ export function Field({
           {error}
         </p>
       ) : null}
+    </>
+  );
+  return (
+    <div className={inline ? 'mb-3 sm:grid sm:grid-cols-[110px_minmax(0,1fr)] sm:gap-x-3' : 'mb-4'}>
+      <label
+        htmlFor={id}
+        className={`mb-1.5 block text-[13px] font-semibold text-ink ${inline ? 'sm:mb-0 sm:pt-2.5' : ''}`}
+      >
+        {label}
+      </label>
+      {inline ? <div className="min-w-0">{body}</div> : body}
     </div>
   );
 }

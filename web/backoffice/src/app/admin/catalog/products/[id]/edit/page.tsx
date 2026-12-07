@@ -345,7 +345,7 @@ function EditScreen() {
                   {t('editInventoryLink')}
                 </Link>
               </p>
-              <VariantsPanel productId={p.id} />
+              <VariantsPanel productId={p.id} productName={p.displayName} />
             </div>
           )}
 

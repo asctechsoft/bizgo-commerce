@@ -14,6 +14,8 @@
     "@bizgo/contracts": "workspace:*",
     "@bizgo/shared": "workspace:*",
     "@bizgo/ui-web": "workspace:*",
+    "firebase": "13.4.0",
+    "maplibre-gl": "^5.24.1",
     "next": "15.5.29",
     "next-intl": "4.3.12",
     "react": "19.1.10",

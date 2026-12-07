@@ -18,6 +18,7 @@ import {
 } from './decorators';
 import {
   ChangePasswordDto,
+  FirebaseLoginDto,
   ForgotPasswordDto,
   LoginDto,
   MfaVerifyDto,
@@ -115,6 +116,25 @@ export class AuthController {
       meta,
     );
     this.setCookies(res, realm, result.tokens);
+    return this.loginBody(req, result);
+  }
+
+  @Public()
+  @SkipCsrf()
+  @HttpCode(200)
+  @Post('firebase')
+  @ApiOperation({
+    summary:
+      'Sign in / sign up customers with a Firebase (Google) ID token, verified server-side. Customer realm only.',
+  })
+  async firebase(
+    @Body() dto: FirebaseLoginDto,
+    @RequestMeta() meta: Meta,
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.loginWithFirebase(dto, meta);
+    this.setCookies(res, 'CUSTOMER', result.tokens);
     return this.loginBody(req, result);
   }
 

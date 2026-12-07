@@ -11,6 +11,12 @@ export interface AddressDto {
   district: string;
   ward: string;
   detail: string;
+  label: string | null;
+  building: string | null;
+  deliveryNote: string | null;
+  allowCall: boolean;
+  latitude: number | null;
+  longitude: number | null;
   isDefault: boolean;
 }
 
@@ -21,12 +27,18 @@ export interface AddressInput {
   district: string;
   ward: string;
   detail: string;
+  label?: string | null;
+  building?: string | null;
+  deliveryNote?: string | null;
+  allowCall?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
   isDefault?: boolean;
 }
 
 const MAX_ADDRESSES = 20;
 
-function toDto(a: {
+type AddressRow = {
   id: string;
   receiverName: string;
   phone: string;
@@ -34,8 +46,36 @@ function toDto(a: {
   district: string;
   ward: string;
   detail: string;
+  label: string | null;
+  building: string | null;
+  deliveryNote: string | null;
+  allowCall: boolean;
+  latitude: { toNumber(): number } | null;
+  longitude: { toNumber(): number } | null;
   isDefault: boolean;
-}): AddressDto {
+};
+
+/** Optional free text: trimmed, empty becomes null so "cleared" and "never set" look the same. */
+const text = (v: string | null | undefined): string | null => v?.trim() || null;
+
+/** A map pin is both coordinates or none (the database enforces the same rule plus Vietnam's bounds). */
+function pinOf(
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+): { latitude: number | null; longitude: number | null } {
+  if ((lat == null) !== (lng == null)) {
+    throw new AppError('VALIDATION_ERROR', 'Vị trí trên bản đồ cần có đủ vĩ độ và kinh độ.');
+  }
+  if (lat != null && lng != null) {
+    if (lat < 8 || lat > 24 || lng < 102 || lng > 118) {
+      throw new AppError('VALIDATION_ERROR', 'Vị trí trên bản đồ nằm ngoài lãnh thổ Việt Nam.');
+    }
+    return { latitude: Math.round(lat * 1e6) / 1e6, longitude: Math.round(lng * 1e6) / 1e6 };
+  }
+  return { latitude: null, longitude: null };
+}
+
+function toDto(a: AddressRow): AddressDto {
   return {
     id: a.id,
     receiverName: a.receiverName,
@@ -44,6 +84,12 @@ function toDto(a: {
     district: a.district,
     ward: a.ward,
     detail: a.detail,
+    label: a.label,
+    building: a.building,
+    deliveryNote: a.deliveryNote,
+    allowCall: a.allowCall,
+    latitude: a.latitude?.toNumber() ?? null,
+    longitude: a.longitude?.toNumber() ?? null,
     isDefault: a.isDefault,
   };
 }
@@ -96,6 +142,7 @@ export class MeService {
     if (count >= MAX_ADDRESSES) {
       throw new AppError('VALIDATION_ERROR', `Bạn chỉ có thể lưu tối đa ${MAX_ADDRESSES} địa chỉ.`);
     }
+    const pin = pinOf(input.latitude, input.longitude);
     const makeDefault = input.isDefault === true || count === 0;
     const created = await this.prisma.$transaction(async (tx) => {
       if (makeDefault)
@@ -112,6 +159,11 @@ export class MeService {
           district: input.district.trim(),
           ward: input.ward.trim(),
           detail: input.detail.trim(),
+          label: text(input.label),
+          building: text(input.building),
+          deliveryNote: text(input.deliveryNote),
+          allowCall: input.allowCall ?? true,
+          ...pin,
           isDefault: makeDefault,
         },
       });
@@ -128,6 +180,8 @@ export class MeService {
       where: { id, userId, deletedAt: null },
     });
     if (!existing) throw new AppError('NOT_FOUND', 'Không tìm thấy địa chỉ.');
+    const pinTouched = input.latitude !== undefined || input.longitude !== undefined;
+    const pin = pinTouched ? pinOf(input.latitude ?? null, input.longitude ?? null) : null;
     const updated = await this.prisma.$transaction(async (tx) => {
       if (input.isDefault === true) {
         await tx.address.updateMany({
@@ -144,7 +198,13 @@ export class MeService {
           ...(input.district !== undefined ? { district: input.district.trim() } : {}),
           ...(input.ward !== undefined ? { ward: input.ward.trim() } : {}),
           ...(input.detail !== undefined ? { detail: input.detail.trim() } : {}),
-          ...(input.isDefault !== undefined ? { isDefault: input.isDefault } : {}),
+          ...(input.label !== undefined ? { label: text(input.label) } : {}),
+          ...(input.building !== undefined ? { building: text(input.building) } : {}),
+          ...(input.deliveryNote !== undefined ? { deliveryNote: text(input.deliveryNote) } : {}),
+          ...(input.allowCall !== undefined ? { allowCall: input.allowCall } : {}),
+          ...(pin ?? {}),
+          // The default address can only be replaced by choosing another one, never switched off.
+          ...(input.isDefault === true ? { isDefault: true } : {}),
         },
       });
     });

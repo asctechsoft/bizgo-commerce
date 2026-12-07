@@ -84,9 +84,22 @@ export default async function CatalogPage({
       </nav>
 
       <div className="mt-5 grid gap-[25px] md:grid-cols-[235px_minmax(0,1fr)]">
-        <aside className="hidden h-fit rounded-[17px] border border-line bg-white p-5 md:block">
-          <h2 className="mb-[13px] mt-0 text-[13px]">{t('sidebarTitle')}</h2>
-          <nav aria-label={t('sidebarTitle')}>
+        <aside className="hidden h-fit overflow-hidden rounded-[17px] border border-line bg-white md:block">
+          <h2 className="m-0 flex items-center gap-2.5 bg-green px-5 py-3.5 text-[14px] font-bold text-white">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+              className="h-5 w-5"
+            >
+              <path d="M4 7h.01M4 12h.01M4 17h.01M9 7h11M9 12h11M9 17h11" />
+            </svg>
+            {t('sidebarTitle')}
+          </h2>
+          <nav aria-label={t('sidebarTitle')} className="p-3">
             <Link
               href={catalogHref({ search: params.search, sort: params.sort })}
               aria-current={!params.category ? 'page' : undefined}
@@ -105,9 +118,10 @@ export default async function CatalogPage({
               </Link>
             ))}
           </nav>
-          <hr className="my-[17px] border-0 border-t border-line" />
-          <h2 className="mb-[13px] mt-0 text-[13px]">{t('sellStatusTitle')}</h2>
-          <p className="m-0 text-[12px] leading-[1.9] text-muted">{t('sellStatusText')}</p>
+          <div className="m-3 rounded-xl bg-green-mint p-4">
+            <h2 className="mb-2 mt-0 text-[13px]">{t('sellStatusTitle')}</h2>
+            <p className="m-0 text-[12px] leading-[1.8] text-muted">{t('sellStatusText')}</p>
+          </div>
         </aside>
 
         <div className="min-w-0">
@@ -125,8 +139,8 @@ export default async function CatalogPage({
               {t('showing', { count: result.total })}
             </p>
             <div className="flex items-center gap-2">
-              <label htmlFor="catalog-sort" className="sr-only">
-                {t('sortLabel')}
+              <label htmlFor="catalog-sort" className="text-[13px] text-muted">
+                {t('sortInline')}
               </label>
               <select
                 id="catalog-sort"

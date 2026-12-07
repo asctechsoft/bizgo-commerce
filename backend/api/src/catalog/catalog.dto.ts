@@ -92,6 +92,20 @@ export interface PublicCategoryDto {
   activeProductCount: number;
 }
 
+/** Price summary for a catalogue card. Present only for a sellable product with at least one live retail price. */
+export interface PublicProductPricingDto {
+  /** Lowest live retail unit price among the product's ACTIVE variants (charged price, integer VND). */
+  fromVnd: number;
+  /** Another variant is priced differently from the cheapest one: show "Từ …". */
+  hasPriceRange: boolean;
+  /** Staff-entered original price of the cheapest variant, shown struck through; null when none/not higher. */
+  compareAtVnd: number | null;
+  /** Whole percent off (rounded down) derived from compareAtVnd; null when under 1% or no original price. */
+  discountPercent: number | null;
+  /** Pack label of the cheapest variant, e.g. "Gói 1 kg". */
+  unitLabel: string;
+}
+
 export interface PublicProductDto {
   id: string;
   slug: string;
@@ -100,6 +114,14 @@ export interface PublicProductDto {
   sellable: boolean;
   category: { slug: string; name: string };
   image: { url: string; isIllustrative: boolean } | null;
+  pricing: PublicProductPricingDto | null;
+  /** Some priced variant has at least its minimum order quantity available. false for DRAFT/unpriced items. */
+  inStock: boolean;
+  /**
+   * The variant the card advertises (cheapest priced one, same as pricing.unitLabel), when it is in stock, so the
+   * card can add it in one tap. null = not buyable from the card. The API still re-validates on add.
+   */
+  quickAdd: { variantId: string; quantity: number; packLabel: string } | null;
 }
 
 export interface PublicVariantDto {
@@ -113,6 +135,9 @@ export interface PublicVariantDto {
   quantityStep: number;
   /** Retail unit price at the minimum quantity; null when no live price rule exists. Never a cost. */
   unitPriceVnd: number | null;
+  /** Display-only original price (struck through) and derived whole-percent discount; null when none. */
+  compareAtVnd: number | null;
+  discountPercent: number | null;
   /** TEST/demo SKU: its price is illustrative, not a commercial price. */
   isTest: boolean;
   inStock: boolean;
@@ -255,4 +280,47 @@ export class ProductDaysQueryDto {
   @Min(1)
   @Max(31)
   days?: number;
+}
+
+export class CategoryCreateDto {
+  @ApiProperty({ description: 'Customer-facing category name' })
+  @IsString()
+  @Length(2, 120)
+  name!: string;
+
+  @ApiPropertyOptional({ description: 'Position in menus; defaults to last' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10_000)
+  sortOrder?: number;
+}
+
+export class CategoryUpdateDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 120) displayName?: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(0) @Max(10_000) sortOrder?: number;
+
+  @ApiPropertyOptional({
+    enum: ['ACTIVE', 'PAUSED'],
+    description: 'PAUSED hides it from customers',
+  })
+  @IsOptional()
+  @IsIn(['ACTIVE', 'PAUSED'])
+  status?: 'ACTIVE' | 'PAUSED';
+}
+
+export class ProductCreateDto {
+  @ApiProperty() @IsUUID() categoryId!: string;
+
+  @ApiProperty({ description: 'Customer-facing product name' })
+  @IsString()
+  @Length(2, 200)
+  displayName!: string;
+
+  @ApiPropertyOptional({ description: 'Customer-facing note (may be empty)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  displayNote?: string;
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type ProductStatus } from '@bizgo/db';
-import { AppError, normalizeVi, vndToJson } from '@bizgo/shared';
+import { AppError, normalizeVi, slugify, vndToJson } from '@bizgo/shared';
 import { Clock } from '../common/clock';
 import { NON_SALES_STATUSES, vnDayStart } from '../commerce/dashboard.service';
 import { AuditService } from '../infra/audit.service';
@@ -10,6 +10,8 @@ import { MediaStorage } from './media.storage';
 
 const DAY_MS = 86_400_000;
 export const MAX_MEDIA_PER_PRODUCT = 8;
+/** Products added by staff are numbered from here so they never collide with the 82 BRD source rows. */
+export const MANUAL_SOURCE_INDEX_START = 1001;
 
 /** Allowed product status moves for staff. ACTIVE is only a *resume*: first activation goes through the SKU gate. */
 const TRANSITIONS: Record<string, readonly string[]> = {
@@ -73,6 +75,72 @@ export class ProductAdminService {
     });
     if (!p) throw new AppError('NOT_FOUND', 'Không tìm thấy sản phẩm.');
     return p;
+  }
+
+  /**
+   * Staff add a product that is not in the BRD list. It starts DRAFT with no SKU, price or stock: packaging
+   * (variants) and prices are added next and the SKU gate decides when it can be sold. The immutable
+   * `source_*` columns record what staff typed at creation; the index starts at 1001.
+   */
+  async create(
+    actorId: string,
+    dto: { categoryId: string; displayName: string; displayNote?: string | undefined },
+    requestId: string,
+  ): Promise<string> {
+    const name = dto.displayName.trim().replace(/\s+/g, ' ');
+    if (name.length < 2) throw new AppError('VALIDATION_ERROR', 'Tên sản phẩm quá ngắn.');
+    const category = await this.prisma.category.findUnique({ where: { id: dto.categoryId } });
+    if (!category) throw new AppError('VALIDATION_ERROR', 'Nhóm hàng không tồn tại.');
+    const note = dto.displayNote?.trim() ?? '';
+    const baseSlug = slugify(name) || 'san-pham';
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await this.prisma.$transaction(async (tx) => {
+          const max = await tx.product.aggregate({
+            where: { categoryId: category.id },
+            _max: { sourceIndex: true },
+          });
+          const sourceIndex =
+            Math.max(MANUAL_SOURCE_INDEX_START - 1, max._max.sourceIndex ?? 0) + 1;
+          let slug = baseSlug;
+          for (let n = 2; await tx.product.findUnique({ where: { slug } }); n++)
+            slug = `${baseSlug}-${n}`;
+          const created = await tx.product.create({
+            data: {
+              categoryId: category.id,
+              sourceIndex,
+              sourceName: name,
+              sourceUnitText: '',
+              sourceNoteRaw: '',
+              displayName: name,
+              displayNote: note,
+              slug,
+              status: 'DRAFT',
+              searchText: normalizeVi(name),
+            },
+          });
+          await this.audit.record(
+            {
+              actorId,
+              action: 'product.created',
+              entityType: 'product',
+              entityId: created.id,
+              after: { displayName: name, category: category.slug, slug },
+              requestId,
+            },
+            tx,
+          );
+          return created.id;
+        });
+      } catch (e) {
+        // two staff adding to the same category at once can race on source_index: retry
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && attempt < 2)
+          continue;
+        throw e;
+      }
+    }
+    throw new AppError('VALIDATION_ERROR', 'Không tạo được sản phẩm, hãy thử lại.');
   }
 
   async update(

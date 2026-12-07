@@ -3,17 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AdminVariant, GateItem } from '@bizgo/contracts';
-import { Badge, Button, Field, SelectInput, TextInput } from '@bizgo/ui-web';
+import { Badge, Button, Field, TextInput } from '@bizgo/ui-web';
 import { ActionError } from './ActionError';
 import { useBackoffice } from './AuthGate';
+import { PackagingFields } from './PackagingFields';
+import { emptyPack, packError, toVariantFields, type PackValue } from '@/lib/packaging';
 import { useNotify } from '@/lib/use-notify';
-
-const STORAGE = ['DRY', 'AMBIENT', 'CHILLED', 'FROZEN', 'FRAGILE'] as const;
-
-function intOrUndef(v: FormDataEntryValue | null): number | undefined {
-  const s = String(v ?? '').trim();
-  return s === '' ? undefined : Number(s);
-}
+import { vndText } from '@/lib/format';
 
 function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
   const t = useTranslations('variants');
@@ -61,20 +57,33 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
     return (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       const form = e.currentTarget;
-      const raw = String(new FormData(form).get(field) ?? '').trim();
+      const data = new FormData(form);
+      const raw = String(data.get(field) ?? '').trim();
       if (!/^\d+$/.test(raw)) {
         setError(new Error('invalid'));
         return;
       }
       const n = Number(raw);
+      // Original price is optional; the server re-checks that it is higher than the price.
+      const rawCompare = String(data.get('compareAt') ?? '').trim();
+      if (field === 'price' && rawCompare !== '' && !/^\d+$/.test(rawCompare)) {
+        setError(new Error('invalid'));
+        return;
+      }
+      const compareAt = field === 'price' && rawCompare !== '' ? Number(rawCompare) : undefined;
       void run(
         () =>
           field === 'price'
-            ? api.admin.variants.setPrice({ variantId: v.id, unitPriceVnd: n })
+            ? api.admin.variants.setPrice({
+                variantId: v.id,
+                unitPriceVnd: n,
+                ...(compareAt === undefined ? {} : { compareAtVnd: compareAt }),
+              })
             : api.admin.variants.setCost({ variantId: v.id, costVnd: n }),
         () => {
           form.reset();
           setGate(null);
+          if (field === 'price') reload();
         },
         field === 'price' ? 'variantPrice' : 'variantCost',
       );
@@ -123,17 +132,45 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
           </ul>
         </div>
       ) : null}
+      <p className="m-0 mt-3" aria-live="polite">
+        <strong>{t('currentPrice')}: </strong>
+        {v.priceVnd === null ? (
+          t('noPrice')
+        ) : (
+          <>
+            {vndText(v.priceVnd)}
+            {v.compareAtVnd !== null ? (
+              <>
+                {' '}
+                <s className="text-muted">{vndText(v.compareAtVnd)}</s>{' '}
+                {v.discountPercent !== null ? (
+                  <Badge tone="orange">{t('discountOff', { n: v.discountPercent })}</Badge>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        )}
+      </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {(['price', 'cost'] as const).map((f) => (
-          <form key={f} onSubmit={money(f)} noValidate>
-            <Field id={`${f}-${v.id}`} label={t(f === 'price' ? 'price' : 'cost')}>
-              {(a) => <TextInput {...a} name={f} inputMode="numeric" maxLength={15} />}
-            </Field>
-            <Button type="submit" variant="ghost" disabled={busy}>
-              {t(f === 'price' ? 'setPrice' : 'setCost')}
-            </Button>
-          </form>
-        ))}
+        <form onSubmit={money('price')} noValidate>
+          <Field id={`price-${v.id}`} label={t('price')}>
+            {(a) => <TextInput {...a} name="price" inputMode="numeric" maxLength={15} />}
+          </Field>
+          <Field id={`compare-${v.id}`} label={t('compareAt')} hint={t('compareAtHint')}>
+            {(a) => <TextInput {...a} name="compareAt" inputMode="numeric" maxLength={15} />}
+          </Field>
+          <Button type="submit" variant="ghost" disabled={busy}>
+            {t('setPrice')}
+          </Button>
+        </form>
+        <form onSubmit={money('cost')} noValidate>
+          <Field id={`cost-${v.id}`} label={t('cost')}>
+            {(a) => <TextInput {...a} name="cost" inputMode="numeric" maxLength={15} />}
+          </Field>
+          <Button type="submit" variant="ghost" disabled={busy}>
+            {t('setCost')}
+          </Button>
+        </form>
       </div>
       {error ? (
         <ActionError error={error} {...(retry ? { onRetry: () => void retry() } : {})} />
@@ -147,7 +184,14 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
   );
 }
 
-export function VariantsPanel({ productId }: { productId: string }) {
+export function VariantsPanel({
+  productId,
+  productName = '',
+}: {
+  productId: string;
+  /** Used only to suggest a SKU for the new packaging type. */
+  productName?: string;
+}) {
   const t = useTranslations('variants');
   const { api } = useBackoffice();
   const notify = useNotify();
@@ -156,6 +200,7 @@ export function VariantsPanel({ productId }: { productId: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState<unknown>(null);
+  const [pack, setPack] = useState<PackValue>(emptyPack());
 
   const load = useCallback(() => {
     api.admin.variants
@@ -171,24 +216,24 @@ export function VariantsPanel({ productId }: { productId: string }) {
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const storage = String(f.get('storageClass') ?? '');
+    if (packError(pack)) {
+      setCreateError(new Error('invalid'));
+      notify.invalid();
+      return;
+    }
     setBusy(true);
     setCreateError(null);
     try {
-      const netWeightG = intOrUndef(f.get('netWeightG'));
       const manufacturer = String(f.get('manufacturer') ?? '').trim();
       const responsibleEntity = String(f.get('responsibleEntity') ?? '').trim();
       await api.admin.variants.create({
         productId,
-        sku: String(f.get('sku') ?? '').trim(),
-        packLabel: String(f.get('packLabel') ?? '').trim(),
-        sellableUnit: String(f.get('sellableUnit') ?? '').trim(),
-        ...(netWeightG !== undefined ? { netWeightG } : {}),
-        ...(storage ? { storageClass: storage as (typeof STORAGE)[number] } : {}),
+        ...toVariantFields(pack),
         ...(manufacturer ? { manufacturer } : {}),
         ...(responsibleEntity ? { responsibleEntity } : {}),
       });
       setOpen(false);
+      setPack(emptyPack());
       notify.ok('variantCreated');
       load();
     } catch (e2) {
@@ -216,30 +261,12 @@ export function VariantsPanel({ productId }: { productId: string }) {
           className="mt-3 rounded-card border border-line bg-white p-4"
         >
           {createError ? <ActionError error={createError} /> : null}
-          <Field id="v-sku" label={t('sku')}>
-            {(a) => <TextInput {...a} name="sku" maxLength={64} required />}
-          </Field>
-          <Field id="v-pack" label={t('packLabel')}>
-            {(a) => <TextInput {...a} name="packLabel" maxLength={120} required />}
-          </Field>
-          <Field id="v-unit" label={t('sellableUnit')}>
-            {(a) => <TextInput {...a} name="sellableUnit" maxLength={40} required />}
-          </Field>
-          <Field id="v-w" label={t('netWeightG')}>
-            {(a) => <TextInput {...a} name="netWeightG" inputMode="numeric" />}
-          </Field>
-          <Field id="v-st" label={t('storageClass')}>
-            {(a) => (
-              <SelectInput {...a} name="storageClass" defaultValue="">
-                <option value="">{t('none')}</option>
-                {STORAGE.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </SelectInput>
-            )}
-          </Field>
+          <PackagingFields
+            idPrefix="v"
+            value={pack}
+            productName={productName}
+            onChange={(next) => setPack(next)}
+          />
           <Field id="v-m" label={t('manufacturer')}>
             {(a) => <TextInput {...a} name="manufacturer" maxLength={200} />}
           </Field>

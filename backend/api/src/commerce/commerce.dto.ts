@@ -11,6 +11,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDate,
   IsIn,
   IsInt,
@@ -203,6 +204,15 @@ export class PriceCreateDto {
   @Min(0)
   @Max(MAX_SAFE)
   unitPriceVnd!: number;
+  @ApiPropertyOptional({
+    description:
+      'Original price shown struck through on the storefront (display only). Must be higher than unitPriceVnd.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SAFE)
+  compareAtVnd?: number;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(100_000) minQty?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Date) @IsDate() validFrom?: Date;
   @ApiPropertyOptional() @IsOptional() @Type(() => Date) @IsDate() validTo?: Date;
@@ -247,8 +257,45 @@ export class CancelOrderDto {
 }
 
 export class ShipOrderDto extends OrderActionDto {
-  @ApiProperty() @IsString() @Length(2, 80) carrier!: string;
+  @ApiPropertyOptional({
+    description:
+      'A carrier from GET /v1/admin/carriers. Required once at least one active carrier is configured.',
+  })
+  @IsOptional()
+  @IsUUID()
+  carrierId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Free-text carrier name; only accepted while no active carrier is configured.',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(2, 80)
+  carrier?: string;
+
   @ApiProperty() @IsString() @Length(3, 80) @Matches(/^[A-Za-z0-9._-]+$/) trackingCode!: string;
+}
+
+export class CarrierCreateDto {
+  @ApiProperty() @IsString() @Length(2, 80) name!: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) phone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) note?: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class CarrierUpdateDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 80) name?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) phone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) note?: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class CarriersQueryDto {
+  @ApiPropertyOptional({ description: 'true = only carriers staff can pick for a new shipment' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  activeOnly?: boolean;
 }
 
 export class ShippingFeeDto {

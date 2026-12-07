@@ -10,7 +10,17 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Permission } from '@bizgo/shared';
 import { CurrentAuth, Realm } from '../auth/decorators';
@@ -35,6 +45,25 @@ class AddressBodyDto {
   @ApiProperty() @IsString() @Length(1, 100) district!: string;
   @ApiProperty() @IsString() @Length(1, 100) ward!: string;
   @ApiProperty() @IsString() @Length(1, 255) detail!: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(60) label?:
+    | string
+    | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(200) building?:
+    | string
+    | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(300) deliveryNote?:
+    | string
+    | null;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() allowCall?: boolean;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsNumber() @Min(-90) @Max(90) latitude?:
+    | number
+    | null;
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isDefault?: boolean;
 }
 
@@ -45,6 +74,25 @@ class AddressPatchDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) district?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) ward?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(255) detail?: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(60) label?:
+    | string
+    | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(200) building?:
+    | string
+    | null;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(300) deliveryNote?:
+    | string
+    | null;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() allowCall?: boolean;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsNumber() @Min(-90) @Max(90) latitude?:
+    | number
+    | null;
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isDefault?: boolean;
 }
 

@@ -86,6 +86,7 @@ model User {
   cart               Cart?
   orders             Order[]
   supportRequests    SupportRequest[]
+  externalIdentities ExternalIdentity[]
 
   @@map("users")
 }
@@ -103,6 +104,25 @@ model Identity {
   @@unique([type, valueNorm])
   @@index([userId])
   @@map("identities")
+}
+
+/// Sign-in through an external identity provider (ADR-0021). Only the provider's stable subject id is stored,
+/// never a token. `provider` is currently always FIREBASE (Google sign-in through Firebase Auth).
+model ExternalIdentity {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  provider    String
+  subject     String
+  /// Sign-in method reported by the provider (e.g. google.com). Informational.
+  method      String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastLoginAt DateTime? @map("last_login_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, subject])
+  @@index([userId])
+  @@map("external_identities")
 }
 
 model PasswordCredential {
@@ -258,6 +278,17 @@ model Address {
   district     String
   ward         String
   detail       String
+  /// Optional short name the customer gives the place ("Nhà", "Cửa hàng").
+  label        String?
+  /// Building / apartment / extra locating text ("Royal City, Tòa R6, Căn hộ 1205").
+  building     String?
+  /// Instructions for the carrier ("Giao giờ hành chính, gọi trước khi giao").
+  deliveryNote String?   @map("delivery_note")
+  /// The customer allows the carrier to phone on arrival.
+  allowCall    Boolean   @default(true) @map("allow_call")
+  /// Pin chosen on the map. Both set or both null; Vietnam bounds enforced by the API.
+  latitude     Decimal?  @db.Decimal(9, 6)
+  longitude    Decimal?  @db.Decimal(9, 6)
   isDefault    Boolean   @default(false) @map("is_default")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -531,6 +562,8 @@ model PriceRule {
   tierId       String?      @map("tier_id") @db.Uuid
   minQty       Int          @default(1) @map("min_qty")
   unitPriceVnd BigInt       @map("unit_price_vnd")
+  /// Staff-entered "original" price shown struck through next to unit_price_vnd (display only; the order is always charged unit_price_vnd). NULL = no discount shown.
+  compareAtVnd BigInt?      @map("compare_at_vnd")
   validFrom    DateTime     @map("valid_from") @db.Timestamptz(6)
   validTo      DateTime?    @map("valid_to") @db.Timestamptz(6)
   priority     Int          @default(0)
@@ -799,16 +832,37 @@ enum SupportStatus {
 model Shipment {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   orderId      String    @unique @map("order_id") @db.Uuid
+  /// Name snapshot at hand-over: stays correct if the carrier is later renamed or deactivated.
   carrier      String
+  carrierId    String?   @map("carrier_id") @db.Uuid
   trackingCode String    @map("tracking_code")
   shippedAt    DateTime  @map("shipped_at") @db.Timestamptz(6)
   deliveredAt  DateTime? @map("delivered_at") @db.Timestamptz(6)
   createdBy    String?   @map("created_by") @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  carrierRef Carrier? @relation(fields: [carrierId], references: [id], onDelete: Restrict)
 
   @@map("shipments")
+}
+
+/// Shipping partners the owner has set up. Never seeded: BizGo does not invent carriers (D05). Rows are
+/// deactivated, never deleted, so past shipments keep their history.
+model Carrier {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  /// lower-cased, whitespace-collapsed name: enforces "one carrier per name" regardless of case.
+  nameKey   String   @unique @map("name_key")
+  phone     String?
+  note      String?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  shipments Shipment[]
+
+  @@map("carriers")
 }
 
 model SupportRequest {

@@ -1,7 +1,8 @@
 /**
  * DEV ONLY: loads clearly-marked TEST SKUs for ALL 82 source products so the whole shop can be clicked through
  * locally. Prices come from `src/fixtures/demo-prices.json` (editable; DEMO numbers, not commercial prices) and are
- * re-synced on every run. One SKU per unit listed in the source (e.g. "Kg / Bao / Bì"), 200 in stock, cost = 65%.
+ * only applied to SKUs that are still at the demo price (prices edited in the back-office are kept; FIXTURES_REPRICE=1
+ * forces the demo prices back). One SKU per unit listed in the source (e.g. "Kg / Bao / Bì"), 200 in stock, cost = 65%.
  *   pnpm --filter @bizgo/db dev:fixtures
  * Refused when APP_ENV=production. Never part of the real seed (ADR-0009/0013/0014).
  */
@@ -17,7 +18,10 @@ import { loadContentFixtures } from '../src/fixtures/content-fixtures';
 
 const PRICES = JSON.parse(
   readFileSync(join(__dirname, '../src/fixtures/demo-prices.json'), 'utf8'),
-) as { prices: Record<string, number> };
+) as { prices: Record<string, number>; compareAt?: Record<string, number> };
+
+/** FIXTURES_REPRICE=1 re-applies demo prices over prices that were changed in the back-office. Off by default. */
+const REPRICE = process.env.FIXTURES_REPRICE === '1';
 
 const asciiCode = (s: string) =>
   s
@@ -36,9 +40,11 @@ async function main() {
     const products = await prisma.product.findMany({ orderBy: { sourceIndex: 'asc' } });
     let created = 0;
     let repriced = 0;
+    let discounted = 0;
     for (const p of products) {
       const price = PRICES.prices[String(p.sourceIndex)];
       if (price === undefined) continue;
+      const compareAt = PRICES.compareAt?.[String(p.sourceIndex)];
       const units = [
         ...new Set(
           p.sourceUnitText
@@ -56,6 +62,7 @@ async function main() {
             sku,
             packLabel: unit,
             priceVnd: BigInt(price),
+            ...(compareAt === undefined ? {} : { compareAtVnd: BigInt(compareAt) }),
             costVnd: BigInt(Math.round(price * 0.65)),
             stock: 200n,
           });
@@ -72,6 +79,22 @@ async function main() {
           },
           orderBy: { validFrom: 'desc' },
         });
+        if (
+          current &&
+          current.unitPriceVnd === BigInt(price) &&
+          current.compareAtVnd === null &&
+          compareAt !== undefined
+        ) {
+          // still the demo price and no discount yet: add the demo original price in place
+          await prisma.priceRule.update({
+            where: { id: current.id },
+            data: { compareAtVnd: BigInt(compareAt) },
+          });
+          discounted++;
+          continue;
+        }
+        // A price changed in the back-office is the owner's data: only overwrite it when explicitly asked.
+        if (current && !REPRICE) continue;
         if (!current || current.unitPriceVnd !== BigInt(price)) {
           await prisma.$transaction(async (tx) => {
             if (current)
@@ -85,6 +108,7 @@ async function main() {
                 channel: 'RETAIL',
                 minQty: 1,
                 unitPriceVnd: BigInt(price),
+                ...(compareAt === undefined ? {} : { compareAtVnd: BigInt(compareAt) }),
                 validFrom: now,
               },
             });
@@ -107,7 +131,7 @@ async function main() {
       `TEST content: ${content.articles} sample articles, site info ${content.siteInfo ? 'seeded (placeholders)' : 'left as configured'}.`,
     );
     console.log(
-      `TEST fixtures: ${created} new TEST SKUs, ${repriced} repriced (demo prices from demo-prices.json); checkout unlocked for Hà Nội / Hồ Chí Minh (COD, phí ship báo sau).`,
+      `TEST fixtures: ${created} new TEST SKUs, ${repriced} repriced, ${discounted} given a demo original price (demo-prices.json; back-office prices are kept unless FIXTURES_REPRICE=1); checkout unlocked for Hà Nội / Hồ Chí Minh (COD, phí ship báo sau).`,
     );
   } finally {
     await prisma.$disconnect();

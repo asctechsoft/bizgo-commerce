@@ -296,6 +296,11 @@ export class OrdersService {
           district: address.district,
           ward: address.ward,
           detail: address.detail,
+          building: address.building,
+          deliveryNote: address.deliveryNote,
+          allowCall: address.allowCall,
+          latitude: address.latitude?.toNumber() ?? null,
+          longitude: address.longitude?.toNumber() ?? null,
         } as Prisma.InputJsonValue,
         subtotalVnd: r.subtotalVnd as bigint,
         discountVnd: 0n,
@@ -421,7 +426,7 @@ export class OrdersService {
       reasonCode?: string;
       requestId: string;
       userScope?: string;
-      shipment?: { carrier: string; trackingCode: string };
+      shipment?: { carrier?: string; carrierId?: string; trackingCode: string };
     },
   ): Promise<{ from: OrderStatus; to: OrderStatus }> {
     const order = await tx.order.findFirst({
@@ -458,12 +463,30 @@ export class OrdersService {
     });
     if (p.action === 'SHIP') {
       const sh = p.shipment;
-      if (!sh || !sh.carrier.trim() || !sh.trackingCode.trim())
-        throw new AppError('VALIDATION_ERROR', 'Cần nhập đơn vị vận chuyển và mã vận đơn.');
+      if (!sh || !sh.trackingCode.trim())
+        throw new AppError('VALIDATION_ERROR', 'Cần nhập mã vận đơn.');
+      // Once the owner has configured carriers, only those can be used; free text is the pre-setup fallback.
+      let carrierName: string;
+      let carrierId: string | null = null;
+      if (sh.carrierId) {
+        const c = await tx.carrier.findUnique({ where: { id: sh.carrierId } });
+        if (!c || !c.isActive)
+          throw new AppError('VALIDATION_ERROR', 'Đơn vị vận chuyển không có hoặc đã ngừng dùng.');
+        carrierName = c.name;
+        carrierId = c.id;
+      } else {
+        const activeCarriers = await tx.carrier.count({ where: { isActive: true } });
+        if (activeCarriers > 0)
+          throw new AppError('VALIDATION_ERROR', 'Hãy chọn đơn vị vận chuyển trong danh sách.');
+        carrierName = sh.carrier?.trim() ?? '';
+        if (carrierName.length < 2)
+          throw new AppError('VALIDATION_ERROR', 'Cần nhập đơn vị vận chuyển.');
+      }
       await tx.shipment.create({
         data: {
           orderId: order.id,
-          carrier: sh.carrier.trim(),
+          carrier: carrierName,
+          carrierId,
           trackingCode: sh.trackingCode.trim(),
           shippedAt: this.clock.now(),
           createdBy: p.actor.userId,
@@ -576,7 +599,7 @@ export class OrdersService {
     reason: string | undefined,
     idempotencyKey: string,
     requestId: string,
-    shipment?: { carrier: string; trackingCode: string },
+    shipment?: { carrier?: string; carrierId?: string; trackingCode: string },
   ) {
     const res = await this.idempotency.execute(
       {

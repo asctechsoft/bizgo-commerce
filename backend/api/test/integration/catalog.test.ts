@@ -75,10 +75,15 @@ describe('public catalog (P1-09): ACTIVE + DRAFT browsable, only ACTIVE sellable
       'category',
       'id',
       'image',
+      'inStock',
       'name',
+      'pricing',
+      'quickAdd',
       'sellable',
       'slug',
     ]);
+    // ACTIVE but no priced variant: nothing to add from the card
+    expect(item.quickAdd).toBeNull();
     expect(item.sellable).toBe(true);
     const detail = await request(t.server).get('/v1/products/cui-dep').expect(200);
     expect(detail.body.data.variants).toEqual([]);

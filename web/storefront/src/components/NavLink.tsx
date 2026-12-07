@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 /**
  * Header menu link that knows when it is the current section. `match` lists extra path prefixes that
- * should light the same tab (e.g. product pages keep "Sản phẩm" active). Home matches exactly.
+ * should light the same tab (e.g. product pages keep "Sản phẩm" active). Home matches "/" exactly plus the pages listed in `match`.
  */
 export function NavLink({
   href,
@@ -21,10 +21,9 @@ export function NavLink({
 }) {
   const pathname = usePathname() ?? '/';
   const prefixes = [href, ...match];
-  const active =
-    href === '/'
-      ? pathname === '/'
-      : prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const hit = (p: string) => pathname === p || pathname.startsWith(`${p}/`);
+  // Home matches "/" exactly (every path starts with "/"); its `match` lists child pages.
+  const active = href === '/' ? pathname === '/' || match.some(hit) : prefixes.some(hit);
   const base =
     variant === 'desktop'
       ? 'relative whitespace-nowrap py-3 text-[12px] font-semibold after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-full after:transition'

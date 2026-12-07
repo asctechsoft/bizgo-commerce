@@ -8,6 +8,7 @@ import { AuditService } from '../infra/audit.service';
 import { OutboxService } from '../infra/outbox.service';
 import { PrismaService } from '../infra/prisma.service';
 import { RateLimiter } from '../infra/rate-limiter';
+import { FirebaseTokenService } from './firebase-token.service';
 import { detectIdentityType, maskIdentity, normalizeIdentity } from './identity';
 import { MessageTransport } from './message-transport';
 import { MfaService } from './mfa.service';
@@ -39,6 +40,7 @@ export interface LoginResult extends SessionSummary {
 
 const RESET_TTL_MS = 30 * 60 * 1000;
 const CONSENT_VERSION = 'draft-1'; // real policy version pending D09; recorded so consent is traceable
+const FIREBASE_PROVIDER = 'FIREBASE';
 
 @Injectable()
 export class AuthService {
@@ -53,6 +55,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
     private readonly clock: Clock,
+    private readonly firebase: FirebaseTokenService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -72,8 +75,8 @@ export class AuthService {
         'Bạn cần đồng ý với điều khoản và chính sách để đăng ký.',
       );
     }
-    this.transport.assertConfigured(); // OTP delivery is blocked on D15: fail closed
     const type = detectIdentityType(input.identity);
+    this.transport.assertCanDeliver(type); // no delivery channel for this target: fail closed, create nothing
     const norm = normalizeIdentity(type, input.identity);
     assertPasswordPolicy(input.password, norm);
     const ipHash = this.sessions.hashIp(meta.ip);
@@ -168,8 +171,8 @@ export class AuthService {
     sent: true;
     resendAfterSec: number;
   }> {
-    this.transport.assertConfigured();
     const type = detectIdentityType(input.identity);
+    this.transport.assertCanDeliver(type);
     const norm = normalizeIdentity(type, input.identity);
     await this.limiter.consume(
       `otp:ip:${this.sessions.hashIp(meta.ip) ?? 'unknown'}`,
@@ -344,6 +347,220 @@ export class AuthService {
     };
   }
 
+  // ───────────────────────────── Firebase (Google) sign-in, customers only ─────────────────────────────
+
+  /**
+   * The browser signs in with Google through Firebase and sends us the ID token. We verify it server-side and then
+   * issue our own session (same cookies/CSRF as password login). Firebase never decides roles or permissions:
+   * those stay in our database. Staff accounts cannot use this path (they keep password + MFA).
+   */
+  async loginWithFirebase(
+    input: { idToken: string; acceptTerms?: boolean },
+    meta: ClientMeta,
+  ): Promise<LoginResult> {
+    this.firebase.assertEnabled();
+    const ipHash = this.sessions.hashIp(meta.ip);
+    await this.limiter.consume(`firebase:ip:${ipHash ?? 'unknown'}`, this.ipLimit(30), 15 * 60);
+    const claims = await this.firebase.verify(input.idToken);
+    const email = normalizeIdentity('EMAIL', claims.email);
+
+    let resolved: Awaited<ReturnType<AuthService['resolveFirebaseUser']>>;
+    try {
+      resolved = await this.resolveFirebaseUser(claims, email, !!input.acceptTerms, meta, ipHash);
+    } catch (e) {
+      // Two first-time requests racing on the same unique key: the loser simply finds the winner's rows.
+      if ((e as { code?: string }).code !== 'P2002') throw e;
+      resolved = await this.resolveFirebaseUser(claims, email, !!input.acceptTerms, meta, ipHash);
+    }
+    const { user, roles } = resolved;
+
+    const tokens = await this.sessions.create(user.id, 'CUSTOMER', {
+      ipHash,
+      uaHash: meta.ua ? sha256(meta.ua).toString('hex').slice(0, 32) : null,
+    });
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: this.clock.now() },
+    });
+    return {
+      tokens,
+      user: {
+        id: user.id,
+        displayName: user.displayName,
+        roles,
+        realm: 'CUSTOMER',
+        mustChangePassword: false,
+      },
+      mfa: { required: false, enrolled: false, verified: false },
+    };
+  }
+
+  private async resolveFirebaseUser(
+    claims: { uid: string; name: string | null },
+    email: string,
+    acceptTerms: boolean,
+    meta: ClientMeta,
+    ipHash: string | null,
+  ) {
+    const include = {
+      roles: { include: { role: true } },
+      identities: true,
+      externalIdentities: true,
+    } as const;
+    const rolesOf = (u: { roles: Array<{ role: { code: string } }> }) =>
+      u.roles
+        .map((r) => r.role.code)
+        .filter((c): c is RoleCode => (ROLE_CODES as readonly string[]).includes(c));
+    const denied = () =>
+      new AppError('CREDENTIALS_INVALID', 'Thông tin đăng nhập không chính xác.');
+
+    const link = await this.prisma.externalIdentity.findUnique({
+      where: { provider_subject: { provider: FIREBASE_PROVIDER, subject: claims.uid } },
+      include: { user: { include } },
+    });
+    const byEmail = link
+      ? null
+      : await this.prisma.identity.findUnique({
+          where: { type_valueNorm: { type: 'EMAIL', valueNorm: email } },
+          include: { user: { include } },
+        });
+    const existing = link?.user ?? byEmail?.user ?? null;
+
+    if (existing) {
+      const roles = rolesOf(existing);
+      if (roles.some((r) => ROLE_REALM[r] !== 'CUSTOMER')) {
+        await this.audit.record({
+          actorId: existing.id,
+          action: 'auth.firebase_staff_refused',
+          entityType: 'user',
+          entityId: existing.id,
+          requestId: meta.requestId,
+          ipHash,
+        });
+        throw new AppError(
+          'FORBIDDEN',
+          'Tài khoản nhân viên không đăng nhập bằng Google. Vui lòng dùng trang quản trị.',
+        );
+      }
+      if (existing.status === 'SUSPENDED' || existing.deletedAt) throw denied();
+      if (link) {
+        await this.prisma.externalIdentity.update({
+          where: { id: link.id },
+          data: { lastLoginAt: this.clock.now() },
+        });
+        return { user: existing, roles };
+      }
+
+      // Same e-mail, Google just proved ownership of it. If someone else already verified this account, link it;
+      // if nothing on it was ever verified it is an abandoned/squatted sign-up, which the real owner takes over.
+      const squatted = !existing.identities.some((i) => i.verifiedAt);
+      if (squatted && !acceptTerms) {
+        throw new AppError(
+          'CONSENT_REQUIRED',
+          'Bạn cần đồng ý với điều khoản và chính sách để tạo tài khoản.',
+        );
+      }
+      const now = this.clock.now();
+      await this.prisma.$transaction(async (tx) => {
+        await tx.identity.updateMany({
+          where: { userId: existing.id, type: 'EMAIL', valueNorm: email, verifiedAt: null },
+          data: { verifiedAt: now },
+        });
+        await tx.externalIdentity.create({
+          data: {
+            userId: existing.id,
+            provider: FIREBASE_PROVIDER,
+            subject: claims.uid,
+            method: 'google.com',
+            lastLoginAt: now,
+          },
+        });
+        if (squatted) {
+          await tx.passwordCredential.deleteMany({ where: { userId: existing.id } });
+          await tx.userConsent.create({
+            data: {
+              userId: existing.id,
+              purpose: 'TERMS_AND_PRIVACY',
+              version: CONSENT_VERSION,
+              ipHash,
+            },
+          });
+        }
+        await tx.user.updateMany({
+          where: { id: existing.id, status: 'PENDING_VERIFICATION' },
+          data: { status: 'ACTIVE' },
+        });
+        await this.audit.record(
+          {
+            actorId: existing.id,
+            action: squatted ? 'auth.firebase_takeover' : 'auth.firebase_linked',
+            entityType: 'user',
+            entityId: existing.id,
+            requestId: meta.requestId,
+            ipHash,
+          },
+          tx,
+        );
+      });
+      return { user: existing, roles };
+    }
+
+    if (!acceptTerms) {
+      throw new AppError(
+        'CONSENT_REQUIRED',
+        'Bạn cần đồng ý với điều khoản và chính sách để tạo tài khoản.',
+      );
+    }
+    const customerRole = await this.prisma.role.findUniqueOrThrow({ where: { code: 'CUSTOMER' } });
+    const now = this.clock.now();
+    const displayName =
+      claims.name && claims.name.trim().length >= 2
+        ? claims.name.trim().slice(0, 100)
+        : (email.split('@')[0] as string).slice(0, 100);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const u = await tx.user.create({
+        data: {
+          displayName,
+          status: 'ACTIVE',
+          identities: { create: { type: 'EMAIL', valueNorm: email, verifiedAt: now } },
+          externalIdentities: {
+            create: {
+              provider: FIREBASE_PROVIDER,
+              subject: claims.uid,
+              method: 'google.com',
+              lastLoginAt: now,
+            },
+          },
+          roles: { create: { roleId: customerRole.id } },
+          consents: { create: { purpose: 'TERMS_AND_PRIVACY', version: CONSENT_VERSION, ipHash } },
+        },
+      });
+      await this.audit.record(
+        {
+          actorId: u.id,
+          action: 'auth.firebase_registered',
+          entityType: 'user',
+          entityId: u.id,
+          requestId: meta.requestId,
+          ipHash,
+        },
+        tx,
+      );
+      await this.outbox.enqueue(
+        {
+          aggregateType: 'user',
+          aggregateId: u.id,
+          type: 'user.registered',
+          payload: { userId: u.id },
+          dedupeKey: `user.registered:${u.id}`,
+        },
+        tx,
+      );
+      return u;
+    });
+    return { user, roles: ['CUSTOMER'] as RoleCode[] };
+  }
+
   async refresh(
     refreshToken: string,
     realms: SessionRealm[],
@@ -443,6 +660,7 @@ export class AuthService {
     } catch {
       return { accepted: true };
     }
+    this.transport.assertCanDeliver(type); // depends only on the input, so it reveals nothing about accounts
     await this.limiter.consume(
       `forgot:ip:${this.sessions.hashIp(meta.ip) ?? 'unknown'}`,
       this.ipLimit(10),

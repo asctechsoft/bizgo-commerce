@@ -7,7 +7,28 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import net from 'node:net';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+
+/** Public Firebase project id, if the developer created web/storefront/.env.local (gitignored). */
+function localFirebaseProjectId() {
+  const file = path.join(process.cwd(), 'web', 'storefront', '.env.local');
+  if (!existsSync(file)) return undefined;
+  const m = /^NEXT_PUBLIC_FIREBASE_PROJECT_ID=(\S+)\s*$/m.exec(readFileSync(file, 'utf8'));
+  return m?.[1];
+}
+
+/** Optional repo-root `.env.local` (gitignored) for developer-only values such as SMTP credentials. */
+function loadLocalEnv() {
+  const file = path.join(process.cwd(), '.env.local');
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (!m || line.trimStart().startsWith('#')) continue;
+    if (process.env[m[1]] === undefined && m[2] !== '') process.env[m[1]] = m[2];
+  }
+}
+loadLocalEnv();
 
 const mode = process.argv[2] ?? 'start';
 if (process.env.APP_ENV === 'production')
@@ -20,6 +41,17 @@ const env = {
   APP_ENV: 'local',
   PORT: '4000',
   DEV_OTP_CONSOLE: 'true',
+  // The registration screen explains that codes are only in the API log, unless real e-mail delivery is configured.
+  NEXT_PUBLIC_DEV_OTP_HINT:
+    process.env.SMTP_HOST &&
+    process.env.SMTP_USER &&
+    process.env.SMTP_PASSWORD &&
+    process.env.SMTP_FROM
+      ? 'false'
+      : 'true',
+  ...(process.env.FIREBASE_PROJECT_ID || localFirebaseProjectId()
+    ? { FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID ?? localFirebaseProjectId() }
+    : {}),
   DATABASE_URL: DB_URL,
   APP_SECRET: 'local-dev-secret-local-dev-secret-0123',
   MFA_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',

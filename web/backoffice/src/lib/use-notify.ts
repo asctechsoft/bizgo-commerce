@@ -14,6 +14,7 @@ export function useNotify() {
     () => ({
       ok: (key: string) => toast.success(t(`toast.${key}`)),
       invalid: () => toast.error(t('toast.formInvalid')),
+      info: (message: string) => toast.info(message),
       fail: (e: unknown) => {
         // The inline MFA step-up form already handles this one; a toast would only add noise.
         if (e instanceof ApiError && e.code === 'STEP_UP_REQUIRED') return;

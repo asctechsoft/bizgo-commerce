@@ -8,6 +8,7 @@ import type { PublicVariant } from '@bizgo/contracts';
 import { browserApi } from '@/lib/api';
 import { formatVnd } from '@/lib/format';
 import { isUnauthenticated } from '@/lib/errors';
+import { flyToCart } from '@/lib/fly-to-cart';
 import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 import { CART_CHANGED } from './HeaderTools';
@@ -43,14 +44,14 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
 
   const notify = useNotify();
 
-  async function add() {
+  async function add(from: HTMLElement) {
     setBusy(true);
     setError(null);
     setDone(false);
     try {
       await browserApi().cart.add(variant!.id, qty);
       setDone(true);
-      notify.ok('cartAdded');
+      flyToCart(from);
       window.dispatchEvent(new Event(CART_CHANGED));
     } catch (e) {
       setError(e);
@@ -68,6 +69,16 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
           <small className="text-[11px] font-bold text-[#87998a]">
             / {variant.packLabel} · {variant.isTest ? t('demoPrice') : t('unitPriceNote')}
           </small>
+        ) : null}
+        {variant.compareAtVnd !== null ? (
+          <span className="ml-2 inline-flex flex-wrap items-center gap-2 align-middle">
+            <s className="text-[14px] font-normal text-muted">{formatVnd(variant.compareAtVnd)}</s>
+            {variant.discountPercent !== null ? (
+              <span className="rounded-full bg-[#fde9e7] px-2 py-0.5 text-[12px] font-bold text-danger">
+                {t('off', { n: variant.discountPercent })}
+              </span>
+            ) : null}
+          </span>
         ) : null}
       </div>
 
@@ -129,7 +140,7 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
 
       <div className="my-[19px] flex flex-wrap items-center gap-[11px]">
         <Button
-          onClick={add}
+          onClick={(e) => void add(e.currentTarget)}
           loading={busy}
           disabled={!canBuy}
           className="rounded-[11px] px-[18px] py-3 text-[12px]"

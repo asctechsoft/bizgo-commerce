@@ -63,6 +63,20 @@ export interface PublicCategory {
   activeProductCount: number;
 }
 
+/** Card price summary; present only for a sellable item with a live retail price. */
+export interface PublicProductPricing {
+  /** Lowest live retail unit price (the charged price), integer VND. */
+  fromVnd: number;
+  /** Another variant is priced differently from the cheapest one: show "Từ …". */
+  hasPriceRange: boolean;
+  /** Staff-entered original price, struck through; null when none. Display only. */
+  compareAtVnd: number | null;
+  /** Whole percent off derived by the server (rounded down); null when none. */
+  discountPercent: number | null;
+  /** Pack label of the cheapest variant. */
+  unitLabel: string;
+}
+
 export interface PublicProduct {
   id: string;
   slug: string;
@@ -70,6 +84,10 @@ export interface PublicProduct {
   sellable: boolean;
   category: { slug: string; name: string };
   image: { url: string; isIllustrative: boolean } | null;
+  pricing: PublicProductPricing | null;
+  inStock: boolean;
+  /** One-tap add of the advertised (cheapest priced) variant when it is in stock; null = not buyable from the card. */
+  quickAdd: { variantId: string; quantity: number; packLabel: string } | null;
 }
 
 export interface PublicVariant {
@@ -82,6 +100,8 @@ export interface PublicVariant {
   maxQty: number | null;
   quantityStep: number;
   unitPriceVnd: number | null;
+  compareAtVnd: number | null;
+  discountPercent: number | null;
   isTest: boolean;
   inStock: boolean;
 }
@@ -235,10 +255,29 @@ export interface Address {
   district: string;
   ward: string;
   detail: string;
+  /** Name the customer gave the place ("Nhà", "Cửa hàng"). */
+  label: string | null;
+  /** Building / apartment / extra locating text. */
+  building: string | null;
+  /** Instructions for the carrier. */
+  deliveryNote: string | null;
+  allowCall: boolean;
+  /** Pin chosen on the map; both set or both null. */
+  latitude: number | null;
+  longitude: number | null;
   isDefault: boolean;
 }
 
-export type AddressInput = Omit<Address, 'id' | 'isDefault'> & { isDefault?: boolean };
+export type AddressInput = Pick<
+  Address,
+  'receiverName' | 'phone' | 'province' | 'district' | 'ward' | 'detail'
+> &
+  Partial<
+    Pick<
+      Address,
+      'label' | 'building' | 'deliveryNote' | 'allowCall' | 'latitude' | 'longitude' | 'isDefault'
+    >
+  >;
 
 export interface CartItem {
   id: string;
@@ -246,6 +285,7 @@ export interface CartItem {
   sku: string;
   name: string;
   packLabel: string;
+  imageUrl: string | null;
   quantity: number;
   unitPriceVnd: number | null;
   available: boolean;
@@ -415,6 +455,9 @@ export interface AdminVariant {
   status: string;
   isTest: boolean;
   priceVnd: number | null;
+  /** Original price shown struck through on the storefront; null when none. */
+  compareAtVnd: number | null;
+  discountPercent: number | null;
   availableQty: number;
 }
 
@@ -463,6 +506,24 @@ export type AdminOrderTab =
   | 'other';
 
 /** Row of the back-office order list. Phone is masked unless the caller holds pii:read. */
+/** A shipping partner the owner configured. Rows are deactivated, never deleted. */
+export interface Carrier {
+  id: string;
+  name: string;
+  phone: string | null;
+  note: string | null;
+  isActive: boolean;
+  /** Shipments already handed to this carrier. */
+  shipmentCount: number;
+}
+
+export interface CarrierInput {
+  name?: string;
+  phone?: string | null;
+  note?: string | null;
+  isActive?: boolean;
+}
+
 export interface AdminOrderListItem extends OrderListItem {
   userId: string;
   contact: { name: string | null; phone: string | null };
@@ -493,6 +554,63 @@ export interface AdminOrderDetail extends OrderDetail {
     costSnapshotVnd: number | null;
     expectedMarginVnd: number | null;
   };
+}
+
+// ───────────────────────────── Back-office customers ─────────────────────────────
+
+export type CustomerTab = 'all' | 'purchased' | 'not_purchased' | 'new' | 'established';
+export type CustomerType = 'RETAIL' | 'WHOLESALE';
+
+/** Registered customer. Email/phone are masked unless the caller holds pii:read. */
+export interface CustomerListItem {
+  id: string;
+  displayName: string;
+  email: string | null;
+  phone: string | null;
+  customerType: CustomerType;
+  status: 'ACTIVE' | 'SUSPENDED';
+  registeredAt: string;
+  lastLoginAt: string | null;
+  /** Orders that count as sales (not draft/cancelled/failed/returned, not test). */
+  orderCount: number;
+  totalSpentVnd: number;
+  lastOrderAt: string | null;
+  purchased: boolean;
+  /** Registered within the last `CustomerSummary.newDays` days. */
+  isNew: boolean;
+}
+
+export interface CustomerOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  totalVnd: number;
+  createdAt: string;
+  isTest: boolean;
+}
+
+export interface CustomerDetail extends CustomerListItem {
+  recentOrders: CustomerOrder[];
+}
+
+export interface CustomerSummary {
+  total: number;
+  purchased: number;
+  notPurchased: number;
+  newCustomers: number;
+  newCustomersPrevious: number;
+  established: number;
+  wholesale: number;
+  newDays: number;
+}
+
+export interface CustomersQuery {
+  tab?: CustomerTab;
+  type?: CustomerType;
+  search?: string;
+  sort?: 'newest' | 'oldest';
+  page?: number;
+  limit?: number;
 }
 
 // ───────────────────────────── Back-office overview (read-only aggregates) ─────────────────────────────
@@ -765,6 +883,9 @@ export function createApiClient(opts: ClientOptions) {
         ).data,
       login: async (b: { identity: string; password: string; realm?: Realm }) =>
         (await request<LoginResponse>('POST', '/v1/auth/login', b)).data,
+      /** Customer sign-in/sign-up with a Firebase (Google) ID token; the API verifies it server-side. */
+      firebase: async (b: { idToken: string; acceptTerms?: boolean }) =>
+        (await request<LoginResponse>('POST', '/v1/auth/firebase', b)).data,
       logout: async () => (await request<{ loggedOut: true }>('POST', '/v1/auth/logout')).data,
       session: async () => (await request<SessionSummary>('GET', '/v1/auth/session')).data,
       forgotPassword: async (b: { identity: string }) =>
@@ -788,6 +909,8 @@ export function createApiClient(opts: ClientOptions) {
       list: async () => (await request<Address[]>('GET', '/v1/me/addresses')).data,
       create: async (b: AddressInput) =>
         (await request<Address>('POST', '/v1/me/addresses', b)).data,
+      update: async (id: string, b: Partial<AddressInput>) =>
+        (await request<Address>('PATCH', `/v1/me/addresses/${id}`, b)).data,
       remove: async (id: string) =>
         (await request<{ deleted: true }>('DELETE', `/v1/me/addresses/${id}`)).data,
     },
@@ -898,6 +1021,16 @@ export function createApiClient(opts: ClientOptions) {
             )
           ).data,
       },
+      customers: {
+        list: async (q: CustomersQuery = {}) =>
+          page(
+            await request<CustomerListItem[]>('GET', `/v1/admin/customers${buildQuery({ ...q })}`),
+          ),
+        summary: async () =>
+          (await request<CustomerSummary>('GET', '/v1/admin/customers/summary')).data,
+        get: async (id: string) =>
+          (await request<CustomerDetail>('GET', `/v1/admin/customers/${id}`)).data,
+      },
       orders: {
         list: async (q: AdminOrdersQuery = {}) =>
           page(
@@ -911,7 +1044,12 @@ export function createApiClient(opts: ClientOptions) {
           id: string,
           action: AdminOrderAction,
           idempotencyKey: string,
-          opts: { reason?: string; carrier?: string; trackingCode?: string } = {},
+          opts: {
+            reason?: string;
+            carrier?: string;
+            carrierId?: string;
+            trackingCode?: string;
+          } = {},
         ) =>
           (
             await request<{ id: string; status: OrderStatus }>(
@@ -1000,8 +1138,12 @@ export function createApiClient(opts: ClientOptions) {
           ).data,
         publish: async (id: string) =>
           (await request<AdminVariant>('POST', `/v1/admin/variants/${id}/publish`)).data,
-        setPrice: async (b: { variantId: string; unitPriceVnd: number; minQty?: number }) =>
-          (await request<unknown>('POST', '/v1/admin/prices', b)).data,
+        setPrice: async (b: {
+          variantId: string;
+          unitPriceVnd: number;
+          compareAtVnd?: number;
+          minQty?: number;
+        }) => (await request<unknown>('POST', '/v1/admin/prices', b)).data,
         setCost: async (b: { variantId: string; costVnd: number }) =>
           (await request<unknown>('POST', '/v1/admin/costs', b)).data,
       },
@@ -1038,6 +1180,14 @@ export function createApiClient(opts: ClientOptions) {
           ).data,
       },
       categories: async () => (await request<AdminCategory[]>('GET', '/v1/admin/categories')).data,
+      createCategory: async (b: { name: string; sortOrder?: number }) =>
+        (await request<AdminCategory>('POST', '/v1/admin/categories', b)).data,
+      updateCategory: async (
+        id: string,
+        b: { displayName?: string; sortOrder?: number; status?: 'ACTIVE' | 'PAUSED' },
+      ) => (await request<AdminCategory>('PATCH', `/v1/admin/categories/${id}`, b)).data,
+      createProduct: async (b: { categoryId: string; displayName: string; displayNote?: string }) =>
+        (await request<AdminProduct>('POST', '/v1/admin/products', b)).data,
       products: async (q: {
         category?: string;
         search?: string;
@@ -1077,6 +1227,19 @@ export function createApiClient(opts: ClientOptions) {
             `/v1/admin/products/${id}/history${buildQuery({ limit })}`,
           )
         ).data,
+      carriers: {
+        list: async (opts: { activeOnly?: boolean } = {}) =>
+          (
+            await request<Carrier[]>(
+              'GET',
+              `/v1/admin/carriers${buildQuery({ activeOnly: opts.activeOnly ? 'true' : undefined })}`,
+            )
+          ).data,
+        create: async (b: CarrierInput) =>
+          (await request<Carrier>('POST', '/v1/admin/carriers', b)).data,
+        update: async (id: string, b: CarrierInput) =>
+          (await request<Carrier>('PATCH', `/v1/admin/carriers/${id}`, b)).data,
+      },
       media: {
         add: async (id: string, file: File) => {
           const f = new FormData();

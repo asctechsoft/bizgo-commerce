@@ -802,7 +802,12 @@ describe('SKU activation gate and owner pricing/inventory APIs', () => {
     const overlap = await request(t.server)
       .post('/v1/admin/prices')
       .set('Authorization', owner.auth)
-      .send({ variantId: variant.id, unitPriceVnd: 11_000 });
+      // a bounded window never replaces the price in force, so it overlaps
+      .send({
+        variantId: variant.id,
+        unitPriceVnd: 11_000,
+        validTo: new Date(t.clock.now().getTime() + 86_400_000).toISOString(),
+      });
     expect(overlap.status).toBe(400);
     expect(overlap.body.message).toMatch(/chồng/);
     await t.createUser({ identity: 'sales-price@example.test', password: PW, roles: ['SALES_CS'] });

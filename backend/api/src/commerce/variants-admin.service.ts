@@ -5,7 +5,7 @@ import { Clock } from '../common/clock';
 import { AuditService } from '../infra/audit.service';
 import { OutboxService } from '../infra/outbox.service';
 import { PrismaService } from '../infra/prisma.service';
-import { resolveUnitPrice } from './pricing.engine';
+import { resolvePrice } from './pricing.engine';
 import { evaluateSkuGate, type GateItem } from './sku-gate';
 
 export interface VariantInput {
@@ -39,13 +39,22 @@ export interface AdminVariantDto {
   isTest: boolean;
   /** Live retail unit price at the minimum quantity; null while no price rule is in force. */
   priceVnd: number | null;
+  /** Staff-entered original price shown struck through on the storefront; null when none. Display only. */
+  compareAtVnd: number | null;
+  /** Whole percent off derived from compareAtVnd (rounded down); null when none or under 1%. */
+  discountPercent: number | null;
   /** on hand - reserved - quarantined over all warehouses, never negative. */
   availableQty: number;
 }
 
 function toDto(
   v: Prisma.ProductVariantGetPayload<object>,
-  extra: { priceVnd: number | null; availableQty: number } = { priceVnd: null, availableQty: 0 },
+  extra: {
+    priceVnd: number | null;
+    compareAtVnd?: number | null;
+    discountPercent?: number | null;
+    availableQty: number;
+  } = { priceVnd: null, availableQty: 0 },
 ): AdminVariantDto {
   return {
     id: v.id,
@@ -60,7 +69,10 @@ function toDto(
     quantityStep: v.quantityStep,
     status: v.status,
     isTest: v.isTest,
-    ...extra,
+    priceVnd: extra.priceVnd,
+    compareAtVnd: extra.compareAtVnd ?? null,
+    discountPercent: extra.discountPercent ?? null,
+    availableQty: extra.availableQty,
   };
 }
 
@@ -122,13 +134,15 @@ export class VariantsAdminService {
     });
     const now = this.clock.now();
     return rows.map((v) => {
-      const price = resolveUnitPrice(v.priceRules, v.minQty, now);
+      const price = resolvePrice(v.priceRules, v.minQty, now);
       const available = v.balances.reduce(
         (a, b) => a + (b.onHand - b.reserved - b.quarantined),
         0n,
       );
       return toDto(v, {
-        priceVnd: price === null ? null : vndToJson(price),
+        priceVnd: price === null ? null : vndToJson(price.unitPriceVnd),
+        compareAtVnd: price?.compareAtVnd == null ? null : vndToJson(price.compareAtVnd),
+        discountPercent: price?.discountPercent ?? null,
         availableQty: Number(available < 0n ? 0n : available),
       });
     });
@@ -211,11 +225,18 @@ export class VariantsAdminService {
     return toDto(v);
   }
 
+  /**
+   * Set the retail price (and optionally the struck-through original price) from `validFrom` (default now).
+   * Without a `validTo` this REPLACES the price currently in force for the same quantity break: that rule is closed
+   * at `validFrom`, so the price can be changed or a discount started/ended without gaps. A bounded `validTo`
+   * never closes anything (an overlap is rejected), because the old price would not resume afterwards.
+   */
   async setPrice(
     actorId: string,
     p: {
       variantId: string;
       unitPriceVnd: number;
+      compareAtVnd?: number | undefined;
       minQty?: number | undefined;
       validFrom?: Date | undefined;
       validTo?: Date | undefined;
@@ -224,15 +245,38 @@ export class VariantsAdminService {
   ) {
     const variant = await this.prisma.productVariant.findUnique({ where: { id: p.variantId } });
     if (!variant) throw new AppError('NOT_FOUND', 'Không tìm thấy biến thể SKU.');
+    if (p.compareAtVnd !== undefined && p.compareAtVnd <= p.unitPriceVnd) {
+      throw new AppError('VALIDATION_ERROR', 'Giá gốc phải cao hơn giá bán.');
+    }
+    const minQty = p.minQty ?? 1;
+    const validFrom = p.validFrom ?? this.clock.now();
     try {
       const row = await this.prisma.$transaction(async (tx) => {
+        const replaced: string[] = [];
+        if (!p.validTo) {
+          const open = await tx.priceRule.findMany({
+            where: {
+              variantId: p.variantId,
+              channel: 'RETAIL',
+              minQty,
+              tierId: null,
+              validFrom: { lt: validFrom },
+              OR: [{ validTo: null }, { validTo: { gt: validFrom } }],
+            },
+          });
+          for (const o of open) {
+            await tx.priceRule.update({ where: { id: o.id }, data: { validTo: validFrom } });
+            replaced.push(o.id);
+          }
+        }
         const r = await tx.priceRule.create({
           data: {
             variantId: p.variantId,
             channel: 'RETAIL',
-            minQty: p.minQty ?? 1,
+            minQty,
             unitPriceVnd: BigInt(p.unitPriceVnd),
-            validFrom: p.validFrom ?? this.clock.now(),
+            compareAtVnd: p.compareAtVnd === undefined ? null : BigInt(p.compareAtVnd),
+            validFrom,
             validTo: p.validTo ?? null,
             createdBy: actorId,
           },
@@ -245,9 +289,11 @@ export class VariantsAdminService {
             entityId: p.variantId,
             after: {
               unitPriceVnd: p.unitPriceVnd,
+              compareAtVnd: p.compareAtVnd ?? null,
               minQty: r.minQty,
               validFrom: r.validFrom,
               validTo: r.validTo,
+              replacedRuleIds: replaced,
             },
             requestId,
           },
@@ -259,6 +305,7 @@ export class VariantsAdminService {
         id: row.id,
         variantId: row.variantId,
         unitPriceVnd: vndToJson(row.unitPriceVnd),
+        compareAtVnd: row.compareAtVnd === null ? null : vndToJson(row.compareAtVnd),
         minQty: row.minQty,
         validFrom: row.validFrom,
         validTo: row.validTo,

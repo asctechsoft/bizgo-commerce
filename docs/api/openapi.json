@@ -352,9 +352,104 @@
         "tags": [
           "Admin Catalog"
         ]
+      },
+      "post": {
+        "operationId": "AdminController_createCategory",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a product category",
+        "tags": [
+          "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/categories/{id}": {
+      "patch": {
+        "operationId": "AdminController_updateCategory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename, reorder, show or hide a category (never deleted)",
+        "tags": [
+          "Admin Catalog"
+        ]
       }
     },
     "/v1/admin/products": {
+      "post": {
+        "operationId": "AdminController_createProduct",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a product (starts DRAFT; add packaging variants and prices next)",
+        "tags": [
+          "Admin Catalog"
+        ]
+      },
       "get": {
         "operationId": "AdminController_products",
         "parameters": [
@@ -828,6 +923,144 @@
         ],
         "tags": [
           "Admin Catalog"
+        ]
+      }
+    },
+    "/v1/admin/customers": {
+      "get": {
+        "operationId": "AdminController_listCustomers",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "tab",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "purchased",
+                "not_purchased",
+                "new",
+                "established"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RETAIL",
+                "WHOLESALE"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Name or (with pii:read) email / phone",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registered customers with purchase status and account age (contacts masked without pii:read)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Customers"
+        ]
+      }
+    },
+    "/v1/admin/customers/summary": {
+      "get": {
+        "operationId": "AdminController_customersSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Customer counters: purchased / not purchased / new / established",
+        "tags": [
+          "Admin Catalog",
+          "Admin Customers"
+        ]
+      }
+    },
+    "/v1/admin/customers/{id}": {
+      "get": {
+        "operationId": "AdminController_getCustomer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One customer with latest orders",
+        "tags": [
+          "Admin Catalog",
+          "Admin Customers"
         ]
       }
     },
@@ -1659,6 +1892,102 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/carriers": {
+      "get": {
+        "operationId": "AdminCommerceController_listCarriers",
+        "parameters": [
+          {
+            "name": "activeOnly",
+            "required": false,
+            "in": "query",
+            "description": "true = only carriers staff can pick for a new shipment",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Shipping carriers (owner-configured; nothing is seeded)",
+        "tags": [
+          "Admin Commerce"
+        ]
+      },
+      "post": {
+        "operationId": "AdminCommerceController_createCarrier",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarrierCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/carriers/{id}": {
+      "patch": {
+        "operationId": "AdminCommerceController_updateCarrier",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarrierUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename / edit / (de)activate. Carriers are never deleted.",
         "tags": [
           "Admin Commerce"
         ]
@@ -3334,6 +3663,31 @@
         ]
       }
     },
+    "/v1/auth/firebase": {
+      "post": {
+        "operationId": "AuthController_firebase",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirebaseLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Sign in / sign up customers with a Firebase (Google) ID token, verified server-side. Customer realm only.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/v1/auth/refresh": {
       "post": {
         "operationId": "AuthController_refresh",
@@ -3650,6 +4004,29 @@
           "detail": {
             "type": "string"
           },
+          "label": {
+            "type": "object",
+            "nullable": true
+          },
+          "building": {
+            "type": "object",
+            "nullable": true
+          },
+          "deliveryNote": {
+            "type": "object",
+            "nullable": true
+          },
+          "allowCall": {
+            "type": "boolean"
+          },
+          "latitude": {
+            "type": "object",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "object",
+            "nullable": true
+          },
           "isDefault": {
             "type": "boolean"
           }
@@ -3684,10 +4061,88 @@
           "detail": {
             "type": "string"
           },
+          "label": {
+            "type": "object",
+            "nullable": true
+          },
+          "building": {
+            "type": "object",
+            "nullable": true
+          },
+          "deliveryNote": {
+            "type": "object",
+            "nullable": true
+          },
+          "allowCall": {
+            "type": "boolean"
+          },
+          "latitude": {
+            "type": "object",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "object",
+            "nullable": true
+          },
           "isDefault": {
             "type": "boolean"
           }
         }
+      },
+      "CategoryCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Customer-facing category name"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "Position in menus; defaults to last"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CategoryUpdateDto": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED"
+            ],
+            "description": "PAUSED hides it from customers"
+          }
+        }
+      },
+      "ProductCreateDto": {
+        "type": "object",
+        "properties": {
+          "categoryId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Customer-facing product name"
+          },
+          "displayNote": {
+            "type": "string",
+            "description": "Customer-facing note (may be empty)"
+          }
+        },
+        "required": [
+          "categoryId",
+          "displayName"
+        ]
       },
       "ProductUpdateDto": {
         "type": "object",
@@ -3936,6 +4391,43 @@
           "body"
         ]
       },
+      "CarrierCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CarrierUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "VariantCreateDto": {
         "type": "object",
         "properties": {
@@ -4002,6 +4494,10 @@
           "unitPriceVnd": {
             "type": "number",
             "description": "Integer VND (đồng)"
+          },
+          "compareAtVnd": {
+            "type": "number",
+            "description": "Original price shown struck through on the storefront (display only). Must be higher than unitPriceVnd."
           },
           "minQty": {
             "type": "number"
@@ -4099,15 +4595,19 @@
             "type": "string",
             "description": "Short reason code, recorded in the audit trail"
           },
+          "carrierId": {
+            "type": "string",
+            "description": "A carrier from GET /v1/admin/carriers. Required once at least one active carrier is configured."
+          },
           "carrier": {
-            "type": "string"
+            "type": "string",
+            "description": "Free-text carrier name; only accepted while no active carrier is configured."
           },
           "trackingCode": {
             "type": "string"
           }
         },
         "required": [
-          "carrier",
           "trackingCode"
         ]
       },
@@ -4344,6 +4844,22 @@
         "required": [
           "identity",
           "password"
+        ]
+      },
+      "FirebaseLoginDto": {
+        "type": "object",
+        "properties": {
+          "idToken": {
+            "type": "string",
+            "description": "Firebase ID token obtained by the browser after Google sign-in"
+          },
+          "acceptTerms": {
+            "type": "boolean",
+            "description": "Must be true the first time (account creation): consent to terms and privacy"
+          }
+        },
+        "required": [
+          "idToken"
         ]
       },
       "RefreshDto": {

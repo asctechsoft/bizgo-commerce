@@ -285,7 +285,9 @@
       "priceSet": "Cập nhật giá bán {sku}",
       "variantCreated": "Thêm quy cách {sku}",
       "variantPublished": "Mở bán quy cách {sku}"
-    }
+    },
+    "addProduct": "Thêm sản phẩm",
+    "manageCategories": "Nhóm hàng"
   },
   "status": {
     "DRAFT": "Nháp",
@@ -394,6 +396,8 @@
     "carrier": "Đơn vị vận chuyển",
     "trackingCode": "Mã vận đơn",
     "shipNote": "Bàn giao sẽ trừ tồn kho thực tế (không hoàn tác).",
+    "carrierPick": "Chọn đơn vị vận chuyển",
+    "carrierSetup": "Chưa cài danh sách đơn vị vận chuyển. Thêm tại mục Giao hàng & Vận đơn để chọn nhanh lần sau.",
     "shippingFeeTitle": "Phí giao hàng",
     "shippingFeeLabel": "Phí giao hàng (VND)",
     "shippingFeeSave": "Cập nhật phí",
@@ -531,11 +535,36 @@
     "publish": "Mở bán",
     "price": "Giá bán (VND)",
     "setPrice": "Đặt giá",
+    "currentPrice": "Giá đang bán",
+    "noPrice": "Chưa có giá",
+    "discountOff": "Giảm {n}%",
+    "compareAt": "Giá gốc (gạch ngang, không bắt buộc)",
+    "compareAtHint": "Nhập giá gốc cao hơn giá bán để cửa hàng hiện giá gạch ngang và % giảm. Để trống nếu không giảm giá. Giá khách trả luôn là giá bán.",
     "cost": "Giá vốn (VND)",
     "setCost": "Đặt giá vốn",
     "saved": "Đã lưu.",
     "test": "TEST",
     "none": "—"
+  },
+  "carriers": {
+    "title": "Giao hàng & Vận đơn",
+    "intro": "Danh sách đơn vị vận chuyển BizGo dùng để bàn giao đơn. Khi bàn giao, nhân viên chọn trong danh sách này rồi nhập mã vận đơn do đơn vị đó cấp. Hệ thống không tự có sẵn đơn vị nào.",
+    "empty": "Chưa có đơn vị vận chuyển nào.",
+    "emptyHint": "Thêm đơn vị bạn đang dùng ở khung bên phải. Khi chưa có đơn vị nào, nhân viên vẫn nhập tay tên đơn vị lúc bàn giao.",
+    "add": "Thêm đơn vị vận chuyển",
+    "name": "Tên đơn vị",
+    "nameHint": "Ví dụ tên hãng chuyển phát hoặc nhà xe bạn đang dùng.",
+    "phone": "Số điện thoại liên hệ",
+    "note": "Ghi chú",
+    "create": "Thêm đơn vị",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "edit": "Sửa",
+    "deactivate": "Ngừng dùng",
+    "activate": "Dùng lại",
+    "active": "Đang dùng",
+    "inactive": "Ngừng dùng",
+    "shipments": "{n, plural, =0 {Chưa bàn giao đơn nào} other {Đã bàn giao # đơn}}"
   },
   "inventory": {
     "title": "Kho",
@@ -662,6 +691,9 @@
     }
   },
   "toast": {
+    "carrierSaved": "Đã lưu đơn vị vận chuyển.",
+    "carrierDeactivated": "Đã ngừng dùng đơn vị vận chuyển.",
+    "carrierActivated": "Đã bật lại đơn vị vận chuyển.",
     "loginOk": "Đăng nhập thành công.",
     "logoutOk": "Bạn đã đăng xuất.",
     "formInvalid": "Vui lòng kiểm tra lại các trường báo đỏ.",
@@ -697,7 +729,11 @@
     "staffUpdated": "Đã cập nhật nhân viên.",
     "staffLocked": "Đã khóa tài khoản.",
     "staffUnlocked": "Đã mở khóa tài khoản.",
-    "staffPasswordReset": "Đã cấp mật khẩu tạm mới."
+    "staffPasswordReset": "Đã cấp mật khẩu tạm mới.",
+    "categorySaved": "Đã lưu nhóm hàng.",
+    "categoryHidden": "Đã ẩn nhóm hàng.",
+    "categoryShown": "Đã hiện lại nhóm hàng.",
+    "productCreated": "Đã tạo sản phẩm."
   },
   "password": {
     "forcedTitle": "Đặt mật khẩu mới",
@@ -820,5 +856,166 @@
       "FACTORY_MANAGER": "Xưởng: nhận và xử lý đơn được giao, tồn kho, giao hàng. Không thấy giá bán.",
       "FACTORY_STAFF": "Xưởng: soạn hàng, đóng gói, bàn giao. Không thấy giá bán."
     }
+  },
+  "categories": {
+    "title": "Nhóm hàng",
+    "intro": "Nhóm hàng là loại sản phẩm, ví dụ bột, trân châu, đồ ăn vặt. Khách thấy các nhóm đang hiển thị khi duyệt cửa hàng. Nhóm không xóa được vì sản phẩm đang dùng, chỉ ẩn đi.",
+    "empty": "Chưa có nhóm hàng.",
+    "add": "Thêm nhóm hàng",
+    "name": "Tên nhóm hàng",
+    "nameHint": "Tên khách nhìn thấy, ví dụ Bột nấu chè.",
+    "order": "Thứ tự hiển thị",
+    "orderHint": "Số nhỏ hiện trước.",
+    "create": "Thêm nhóm",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "edit": "Sửa",
+    "hide": "Ẩn",
+    "show": "Hiện lại",
+    "shown": "Đang hiển thị",
+    "hidden": "Đang ẩn",
+    "meta": "{n, plural, =0 {Chưa có sản phẩm} other {# sản phẩm}} · thứ tự {order}",
+    "viewProducts": "Xem sản phẩm"
+  },
+  "newProduct": {
+    "title": "Thêm sản phẩm",
+    "intro": "Tạo sản phẩm mới và các kiểu đóng gói của nó. Sản phẩm vào trạng thái Nháp, khách chưa mua được. Sau đó bạn nhập giá và tồn kho cho từng kiểu đóng gói rồi mở bán.",
+    "breadcrumb": "Đường dẫn",
+    "back": "← Danh sách sản phẩm",
+    "infoTitle": "Thông tin sản phẩm",
+    "name": "Tên sản phẩm",
+    "category": "Nhóm hàng",
+    "categoryHint": "Chọn loại sản phẩm. Không đổi được sau khi tạo.",
+    "pickCategory": "Chọn nhóm hàng",
+    "noCategory": "Chưa có nhóm phù hợp?",
+    "manageCategories": "Thêm nhóm hàng",
+    "note": "Ghi chú cho khách (không bắt buộc)",
+    "packTitle": "Kiểu đóng gói",
+    "packHint": "Mỗi kiểu đóng gói là một SKU riêng, ví dụ bao 25 kg và túi 1 kg của cùng một sản phẩm. Có thể thêm sau ở trang sản phẩm.",
+    "packN": "Kiểu đóng gói {n}",
+    "removePack": "Bỏ",
+    "addPack": "Thêm kiểu đóng gói",
+    "afterNote": "Cần có giá, tồn kho và thông tin đủ điều kiện thì sản phẩm mới mở bán được. Hệ thống không tự điền giá hay tồn kho.",
+    "create": "Tạo sản phẩm",
+    "cancel": "Hủy",
+    "partial": "Đã tạo sản phẩm nhưng dừng ở kiểu đóng gói {sku}. Hãy kiểm tra và thêm lại ở trang sản phẩm."
+  },
+  "planned": {
+    "badge": "Chức năng đang phát triển",
+    "honest": "Màn hình này chưa có dữ liệu thật và chưa dùng được. Mục này hiện trên menu để bạn thấy chỗ sẽ làm, không phải tính năng đã xong.",
+    "back": "Về tổng quan",
+    "wholesalePricing": {
+      "what": "Quản lý giá sỉ theo bậc số lượng và các chương trình khuyến mãi."
+    },
+    "channels": {
+      "what": "Quản lý các kênh bán hàng (ví dụ cửa hàng online, đại lý)."
+    },
+    "agents": {
+      "what": "Quản lý đại lý và khách mua sỉ, bảng giá riêng."
+    },
+    "payments": {
+      "what": "Đối soát thanh toán, tiền COD đã thu và chuyển khoản."
+    },
+    "revenue": {
+      "what": "Doanh thu và lợi nhuận theo thời gian, theo sản phẩm."
+    },
+    "reports": {
+      "what": "Báo cáo bán hàng chi tiết, xuất file."
+    },
+    "settings": {
+      "what": "Cài đặt cửa hàng: thông tin, vận hành, thông báo."
+    }
+  },
+  "packaging": {
+    "unit": "Đơn vị đóng gói",
+    "pickUnit": "Chọn đơn vị",
+    "other": "Khác (tự nhập)",
+    "unitCustom": "Đơn vị khác",
+    "amount": "Khối lượng / dung tích",
+    "noAmount": "Không chọn",
+    "weights": "Khối lượng",
+    "volumes": "Dung tích",
+    "otherWeight": "Khác (nhập số gam)",
+    "customGrams": "Khối lượng (gam)",
+    "label": "Tên quy cách",
+    "labelPlaceholder": "Tự điền khi chọn đơn vị",
+    "sku": "Mã SKU",
+    "skuPlaceholder": "Tự gợi ý, có thể sửa",
+    "skuNeedName": "Nhập tên sản phẩm để tự gợi ý mã.",
+    "storage": "Bảo quản",
+    "noStorage": "Không chọn",
+    "storageClasses": {
+      "DRY": "Hàng khô",
+      "AMBIENT": "Nhiệt độ thường",
+      "CHILLED": "Bảo quản mát",
+      "FROZEN": "Đông lạnh",
+      "FRAGILE": "Dễ vỡ"
+    }
+  },
+  "customers": {
+    "title": "Khách hàng",
+    "subtitle": "Tài khoản đã đăng ký và đăng nhập trên trang bán hàng: ai đã mua, ai chưa mua, khách mới và khách dùng lâu.",
+    "breadcrumb": "Đường dẫn",
+    "breadcrumbHome": "Trang chủ",
+    "cardTotal": "Tổng khách hàng",
+    "cardPurchased": "Đã mua hàng",
+    "cardNotPurchased": "Chưa mua hàng",
+    "cardNew": "Khách mới {days} ngày",
+    "vsPrevious": "so với {days} ngày trước",
+    "noPrevious": "Chưa có kỳ trước để so sánh",
+    "conversionTitle": "Tỷ lệ chuyển đổi tài khoản → đơn hàng",
+    "conversionEmpty": "Chưa có khách hàng nào.",
+    "conversionBought": "Có phát sinh đơn hàng: {count} ({pct}%)",
+    "conversionNot": "Chưa có đơn hàng: {count} ({pct}%)",
+    "conversionNote": "Đơn nháp, đơn hủy, đơn thất bại, đơn trả và đơn thử không tính là đã mua.",
+    "tabsLabel": "Nhóm khách hàng",
+    "tab_all": "Tất cả",
+    "tab_purchased": "Đã mua",
+    "tab_not_purchased": "Chưa mua",
+    "tab_new": "Khách mới (dưới {days} ngày)",
+    "tab_established": "Khách lâu năm ({days} ngày trở lên)",
+    "search": "Tìm khách hàng",
+    "searchPlaceholder": "Tìm theo tên, email, số điện thoại…",
+    "searchBtn": "Tìm",
+    "resetFilters": "Xóa bộ lọc",
+    "allTypes": "Tất cả",
+    "colCustomer": "Khách hàng",
+    "colContact": "Liên hệ",
+    "colType": "Loại khách",
+    "colPurchase": "Trạng thái mua hàng",
+    "colOrders": "Số đơn",
+    "colSpent": "Tổng chi tiêu",
+    "colRegistered": "Ngày đăng ký",
+    "colActions": "Xem",
+    "typeRetail": "Cá nhân",
+    "typeWholesale": "Khách sỉ",
+    "purchased": "Đã mua",
+    "notPurchased": "Chưa mua",
+    "ageNew": "Khách mới",
+    "ageEstablished": "Khách lâu năm",
+    "suspended": "Tạm khóa",
+    "view": "Xem chi tiết {name}",
+    "viewShort": "Xem chi tiết",
+    "ordersCount": "{count} đơn",
+    "empty": "Chưa có khách hàng nào",
+    "emptyHint": "Khách hàng xuất hiện ở đây sau khi đăng ký và xác minh tài khoản trên trang bán hàng.",
+    "emptyFiltered": "Không có khách hàng phù hợp",
+    "emptyFilteredHint": "Thử đổi nhóm, bộ lọc hoặc từ khóa tìm kiếm.",
+    "showing": "Hiển thị {from} – {to} trong {total} khách hàng",
+    "pagination": "Phân trang",
+    "pageSize": "Số dòng mỗi trang",
+    "perPage": "/ trang",
+    "drawerTitle": "Thông tin khách hàng",
+    "close": "Đóng",
+    "loadFailed": "Không tải được thông tin khách hàng",
+    "retry": "Thử lại",
+    "registeredAt": "Đăng ký lúc {time}",
+    "lastLogin": "Đăng nhập gần nhất {time}",
+    "neverLoggedIn": "Chưa ghi nhận đăng nhập",
+    "contact": "Liên hệ",
+    "piiMasked": "Email và số điện thoại được che một phần nếu tài khoản của bạn không có quyền xem thông tin cá nhân.",
+    "recentOrders": "Đơn hàng gần đây",
+    "noOrders": "Khách chưa đặt đơn nào.",
+    "spentNote": "Số đơn và tổng chi tiêu chỉ tính đơn đã đặt thật (không tính đơn hủy, thất bại, trả hàng, đơn thử)."
   }
 }

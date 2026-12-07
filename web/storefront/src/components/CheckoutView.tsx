@@ -130,7 +130,7 @@ export function CheckoutView() {
         {adding ? (
           <div className="mt-3">
             <AddressForm
-              onCreated={(a) => {
+              onSaved={(a) => {
                 addresses.setData([...list, a]);
                 setAddressId(a.id);
                 setAdding(false);

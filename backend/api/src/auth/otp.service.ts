@@ -44,7 +44,7 @@ export class OtpService {
   async issue(
     target: OtpTarget,
   ): Promise<{ challengeId: string; expiresAt: Date; resendAfterSec: number }> {
-    this.transport.assertConfigured(); // fail closed BEFORE creating anything
+    this.transport.assertCanDeliver(target.targetType); // fail closed BEFORE creating anything
 
     const now = this.clock.now();
     const latest = await this.prisma.otpChallenge.findFirst({

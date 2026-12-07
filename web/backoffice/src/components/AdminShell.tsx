@@ -33,18 +33,18 @@ const NAV: NavGroup[] = [
     key: 'sales',
     items: [
       { key: 'products', icon: 'box', href: '/admin/catalog/products' },
-      { key: 'categories', icon: 'tag' },
+      { key: 'categories', icon: 'tag', href: '/admin/catalog/categories' },
       { key: 'orders', icon: 'cart', href: '/admin/orders', badge: 'pendingOrders' },
-      { key: 'shipping', icon: 'truck' },
-      { key: 'wholesalePricing', icon: 'percent' },
-      { key: 'channels', icon: 'store' },
+      { key: 'shipping', icon: 'truck', href: '/admin/shipping' },
+      { key: 'wholesalePricing', icon: 'percent', href: '/admin/wholesalePricing' },
+      { key: 'channels', icon: 'store', href: '/admin/channels' },
     ],
   },
   {
     key: 'customers',
     items: [
-      { key: 'customers', icon: 'users' },
-      { key: 'agents', icon: 'handshake' },
+      { key: 'customers', icon: 'users', href: '/admin/customers' },
+      { key: 'agents', icon: 'handshake', href: '/admin/agents' },
       { key: 'quotes', icon: 'file', href: '/admin/inquiries' },
       { key: 'support', icon: 'headset', href: '/admin/support' },
     ],
@@ -52,16 +52,16 @@ const NAV: NavGroup[] = [
   {
     key: 'finance',
     items: [
-      { key: 'payments', icon: 'wallet' },
-      { key: 'revenue', icon: 'chart' },
-      { key: 'reports', icon: 'bars' },
+      { key: 'payments', icon: 'wallet', href: '/admin/payments' },
+      { key: 'revenue', icon: 'chart', href: '/admin/revenue' },
+      { key: 'reports', icon: 'bars', href: '/admin/reports' },
     ],
   },
   {
     key: 'system',
     items: [
       { key: 'accounts', icon: 'shield', href: '/admin/accounts', ownerOnly: true },
-      { key: 'settings', icon: 'gear' },
+      { key: 'settings', icon: 'gear', href: '/admin/settings' },
     ],
   },
 ];

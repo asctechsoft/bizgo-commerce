@@ -5,8 +5,25 @@ import { HeaderTools } from './HeaderTools';
 import { NavLink } from './NavLink';
 import { SearchBox } from './SearchBox';
 
+/**
+ * Pages without a menu tab of their own (cart, checkout, account, info pages) all hang off the home
+ * breadcrumb, so "Trang chủ" is their parent tab. Listing them here keeps the active tab = breadcrumb parent.
+ */
+const HOME_CHILDREN = [
+  '/gio-hang',
+  '/thanh-toan',
+  '/dat-hang-thanh-cong',
+  '/tai-khoan',
+  '/dang-nhap',
+  '/dang-ky',
+  '/nguyen-lieu-da-dang',
+  '/nguon-hang-tu-xuong',
+  '/van-chuyen-theo-dieu-kien-bao-quan',
+  '/chi-ban-hang-da-xac-minh',
+];
+
 const NAV = [
-  { href: '/', key: 'home', match: [] },
+  { href: '/', key: 'home', match: HOME_CHILDREN },
   { href: '/danh-muc', key: 'products', match: ['/san-pham'] },
   { href: '/mua-si', key: 'wholesale', match: [] },
   { href: '/cam-nang', key: 'guides', match: [] },

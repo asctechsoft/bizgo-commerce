@@ -3,7 +3,7 @@ import type { Prisma } from '@bizgo/db';
 import { AppError, normalizeVi, vndToJson } from '@bizgo/shared';
 import { Paginated } from '../common/http';
 import { Clock } from '../common/clock';
-import { resolveUnitPrice } from '../commerce/pricing.engine';
+import { resolvePrice, resolveUnitPrice } from '../commerce/pricing.engine';
 import { PrismaService } from '../infra/prisma.service';
 import type {
   AdminCategoryDto,
@@ -12,6 +12,7 @@ import type {
   PublicCategoryDto,
   PublicProductDetailDto,
   PublicProductDto,
+  PublicProductPricingDto,
 } from './catalog.dto';
 
 const DEFAULT_LIMIT = 24;
@@ -66,6 +67,64 @@ const ADMIN_INCLUDE = {
 
 type AdminProductRow = Prisma.ProductGetPayload<{ include: typeof ADMIN_INCLUDE }>;
 
+const SELLING_INCLUDE = {
+  priceRules: { where: { channel: 'RETAIL' as const } },
+  balances: true,
+} satisfies Prisma.ProductVariantInclude;
+
+type SellingVariant = Prisma.ProductVariantGetPayload<{ include: typeof SELLING_INCLUDE }>;
+
+/**
+ * Card-level price/stock summary over a product's ACTIVE variants. Only live retail prices count; nothing is
+ * invented for variants without one. The representative variant is the cheapest one.
+ */
+function summariseSelling(
+  variants: SellingVariant[],
+  now: Date,
+): {
+  pricing: PublicProductPricingDto | null;
+  inStock: boolean;
+  quickAdd: PublicProductDto['quickAdd'];
+} {
+  const priced = variants
+    .map((v) => ({ v, price: resolvePrice(v.priceRules, v.minQty, now) }))
+    .filter((x): x is { v: SellingVariant; price: NonNullable<typeof x.price> } => x.price !== null)
+    .sort((a, b) =>
+      a.price.unitPriceVnd < b.price.unitPriceVnd
+        ? -1
+        : a.price.unitPriceVnd > b.price.unitPriceVnd
+          ? 1
+          : 0,
+    );
+  const inStock = priced.some(({ v }) => {
+    const available = v.balances.reduce((a, b) => a + (b.onHand - b.reserved - b.quarantined), 0n);
+    return available >= BigInt(v.minQty);
+  });
+  const best = priced[0];
+  if (!best) return { pricing: null, inStock: false, quickAdd: null };
+  // One-tap add targets exactly the variant the card advertises (cheapest priced one, same price + pack label),
+  // and only when that variant itself is in stock. Other packs are chosen on the detail page.
+  const bestAvailable = best.v.balances.reduce(
+    (a, b) => a + (b.onHand - b.reserved - b.quarantined),
+    0n,
+  );
+  return {
+    inStock,
+    quickAdd:
+      bestAvailable >= BigInt(best.v.minQty)
+        ? { variantId: best.v.id, quantity: best.v.minQty, packLabel: best.v.packLabel }
+        : null,
+    pricing: {
+      fromVnd: vndToJson(best.price.unitPriceVnd),
+      // "Từ …" only when another variant is priced differently; several packs at one price show one price
+      hasPriceRange: priced.some((x) => x.price.unitPriceVnd !== best.price.unitPriceVnd),
+      compareAtVnd: best.price.compareAtVnd === null ? null : vndToJson(best.price.compareAtVnd),
+      discountPercent: best.price.discountPercent,
+      unitLabel: best.v.packLabel,
+    },
+  };
+}
+
 /** Source catalogue items stay browsable while DRAFT, but only ACTIVE items (passed the SKU gate) can be sold. */
 const BROWSABLE: Array<'ACTIVE' | 'DRAFT'> = ['ACTIVE', 'DRAFT'];
 
@@ -117,12 +176,17 @@ export class CatalogService {
         orderBy: publicSort(q.sort),
         skip: (page - 1) * limit,
         take: limit,
-        include: { category: true, media: { orderBy: { sortOrder: 'asc' }, take: 1 } },
+        include: {
+          category: true,
+          media: { orderBy: { sortOrder: 'asc' }, take: 1 },
+          variants: { where: { status: 'ACTIVE' }, include: SELLING_INCLUDE },
+        },
       }),
       this.prisma.product.count({ where }),
     ]);
+    const now = this.clock.now();
     return new Paginated(
-      rows.map((p) => this.toPublic(p)),
+      rows.map((p) => this.toPublic(p, now)),
       page,
       limit,
       total,
@@ -139,13 +203,13 @@ export class CatalogService {
         variants: {
           where: { status: 'ACTIVE' },
           orderBy: { createdAt: 'asc' },
-          include: { priceRules: { where: { channel: 'RETAIL' } }, balances: true },
+          include: SELLING_INCLUDE,
         },
       },
     });
     if (!p) throw new AppError('NOT_FOUND', 'Không tìm thấy sản phẩm.');
     const variants = p.variants.map((v) => {
-      const price = resolveUnitPrice(v.priceRules, v.minQty, now);
+      const price = resolvePrice(v.priceRules, v.minQty, now);
       const available = v.balances.reduce(
         (a, b) => a + (b.onHand - b.reserved - b.quarantined),
         0n,
@@ -159,35 +223,46 @@ export class CatalogService {
         minQty: v.minQty,
         maxQty: v.maxQty,
         quantityStep: v.quantityStep,
-        unitPriceVnd: price === null ? null : vndToJson(price),
+        unitPriceVnd: price === null ? null : vndToJson(price.unitPriceVnd),
+        compareAtVnd: price?.compareAtVnd == null ? null : vndToJson(price.compareAtVnd),
+        discountPercent: price?.discountPercent ?? null,
         isTest: v.isTest,
         inStock: available >= BigInt(v.minQty),
       };
     });
     return {
-      ...this.toPublic(p),
+      ...this.toPublic(p, now),
       referenceCode: `BIZ-${String(p.sourceIndex).padStart(3, '0')}`,
       note: p.displayNote || null,
       variants,
     };
   }
 
-  private toPublic(p: {
-    id: string;
-    slug: string;
-    displayName: string;
-    status: string;
-    category: { slug: string; displayName: string };
-    media: { storageKey: string; isIllustrative: boolean }[];
-  }): PublicProductDto {
+  private toPublic(
+    p: {
+      id: string;
+      slug: string;
+      displayName: string;
+      status: string;
+      category: { slug: string; displayName: string };
+      media: { storageKey: string; isIllustrative: boolean }[];
+      variants?: SellingVariant[];
+    },
+    now: Date,
+  ): PublicProductDto {
     const m = p.media[0];
+    const sellable = p.status === 'ACTIVE';
+    const selling = sellable ? summariseSelling(p.variants ?? [], now) : null;
     return {
       id: p.id,
       slug: p.slug,
       name: p.displayName,
-      sellable: p.status === 'ACTIVE',
+      sellable,
       category: { slug: p.category.slug, name: p.category.displayName },
       image: m ? { url: m.storageKey, isIllustrative: m.isIllustrative } : null,
+      pricing: selling?.pricing ?? null,
+      inStock: selling?.inStock ?? false,
+      quickAdd: selling?.quickAdd ?? null,
     };
   }
 

@@ -5,6 +5,12 @@ const bool = z
   .optional()
   .transform((v) => v === 'true' || v === '1');
 
+/** Optional string where an empty value (a blank line in .env) means "not set". */
+const blank = z
+  .string()
+  .optional()
+  .transform((v) => v?.trim() || undefined);
+
 const schema = z.object({
   APP_ENV: z.enum(['local', 'test', 'staging', 'production']).default('local'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -19,6 +25,26 @@ const schema = z.object({
   COOKIE_DOMAIN: z.string().optional(),
   /** Directory for uploaded product images (local-disk driver; S3 driver is pending, ADR-0012/0017). */
   MEDIA_DIR: z.string().optional(),
+  /**
+   * Firebase project whose ID tokens are accepted for customer Google sign-in (ADR-0021). Public identifier, not a
+   * secret. Unset = the endpoint answers 503 (fail closed).
+   */
+  FIREBASE_PROJECT_ID: z.string().min(1).max(100).optional(),
+  /**
+   * E-mail delivery of OTP / recovery messages over SMTP (ADR-0022). All four of HOST, USER, PASSWORD and FROM must be
+   * set for the channel to count as configured; otherwise delivery stays fail-closed (or dev console in development).
+   * SMTP_PASSWORD is a secret: environment / secret store only, never committed or logged.
+   */
+  SMTP_HOST: blank,
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  /** true = implicit TLS (port 465). false = STARTTLS upgrade (port 587), required either way. */
+  SMTP_SECURE: bool,
+  SMTP_USER: blank,
+  SMTP_PASSWORD: blank,
+  /** Sender shown to customers, e.g. `BizGo <no-reply@your-domain>`. Must be allowed by the SMTP account. */
+  SMTP_FROM: blank,
+  /** Back-office origin used to build the password-recovery link for staff (e.g. https://admin.example). */
+  ADMIN_BASE_URL: blank,
   DEV_OTP_CONSOLE: bool,
   SEED_TEST_FIXTURES: bool,
   NEXT_PUBLIC_DEMO_FIXTURES: bool,

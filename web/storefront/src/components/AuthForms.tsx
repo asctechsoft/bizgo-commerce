@@ -8,6 +8,7 @@ import { Button, ErrorState, Field, TextInput } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
 import { errorKey, serverMessage } from '@/lib/errors';
 import { useNotify } from '@/lib/use-notify';
+import { GoogleSignIn } from './GoogleSignIn';
 import { checkIdentity, checkName, checkPassword, fieldOfServerMessage } from '@/lib/validate';
 
 function useApiError() {
@@ -134,6 +135,7 @@ export function LoginForm() {
           {t('loginSubmit')}
         </Button>
       </form>
+      <GoogleSignIn />
       <p className="mb-0 mt-5 text-[13px]">
         {t('noAccount')}{' '}
         <Link href="/dang-ky" className="font-bold text-green">
@@ -260,6 +262,11 @@ export function RegisterForm() {
     return (
       <FormShell title={t('otpTitle')}>
         <p>{t('otpText', { target })}</p>
+        {process.env.NEXT_PUBLIC_DEV_OTP_HINT === 'true' ? (
+          <p role="note" className="rounded-control bg-surface p-3 text-[13px]">
+            {t('devOtpHint')}
+          </p>
+        ) : null}
         <form onSubmit={verify} noValidate>
           {err.msg ? (
             <ErrorState
@@ -354,6 +361,7 @@ export function RegisterForm() {
           {t('registerSubmit')}
         </Button>
       </form>
+      <GoogleSignIn />
       <p className="mb-0 mt-5 text-[13px]">
         {t('haveAccount')}{' '}
         <Link href="/dang-nhap" className="font-bold text-green">

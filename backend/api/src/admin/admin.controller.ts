@@ -29,16 +29,22 @@ import {
 } from '../auth/decorators';
 import {
   AdminProductsQueryDto,
+  CategoryCreateDto,
+  CategoryUpdateDto,
   MediaOrderDto,
   MediaUpdateDto,
+  ProductCreateDto,
   ProductDaysQueryDto,
   ProductStatusDto,
   ProductUpdateDto,
 } from '../catalog/catalog.dto';
 import { CatalogService } from '../catalog/catalog.service';
+import { CategoriesAdminService } from '../catalog/categories-admin.service';
 import { MEDIA_MAX_BYTES } from '../catalog/media.storage';
 import { ProductAdminService } from '../catalog/product-admin.service';
 import { AdminService } from './admin.service';
+import { CustomersQueryDto } from './customers.dto';
+import { CustomersService } from './customers.service';
 import { StaffCreateDto, StaffUpdateDto } from './staff.dto';
 import { StaffService } from './staff.service';
 
@@ -75,7 +81,9 @@ export class AdminController {
     private readonly catalog: CatalogService,
     private readonly admin: AdminService,
     private readonly productAdmin: ProductAdminService,
+    private readonly categoriesAdmin: CategoriesAdminService,
     private readonly staff: StaffService,
+    private readonly customers: CustomersService,
   ) {}
 
   @Get('categories')
@@ -83,6 +91,41 @@ export class AdminController {
   @ApiOperation({ summary: 'All categories incl. non-public' })
   categories() {
     return this.catalog.adminCategories();
+  }
+
+  @Post('categories')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Add a product category' })
+  createCategory(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: CategoryCreateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.categoriesAdmin.create(a.userId, dto, m.requestId);
+  }
+
+  @Patch('categories/:id')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Rename, reorder, show or hide a category (never deleted)' })
+  updateCategory(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CategoryUpdateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.categoriesAdmin.update(a.userId, id, dto, m.requestId);
+  }
+
+  @Post('products')
+  @RequirePermissions('catalog:write')
+  @ApiOperation({ summary: 'Add a product (starts DRAFT; add packaging variants and prices next)' })
+  async createProduct(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: ProductCreateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    const id = await this.productAdmin.create(a.userId, dto, m.requestId);
+    return this.catalog.adminProduct(id);
   }
 
   @Get('products')
@@ -206,6 +249,36 @@ export class AdminController {
   ) {
     await this.productAdmin.removeMedia(a.userId, id, mediaId, m.requestId);
     return { removed: true };
+  }
+
+  @ApiTags('Admin Customers')
+  @Get('customers')
+  @RequirePermissions('order:read:all')
+  @ApiOperation({
+    summary:
+      'Registered customers with purchase status and account age (contacts masked without pii:read)',
+  })
+  listCustomers(@CurrentAuth() a: AuthContext, @Query() q: CustomersQueryDto) {
+    return this.customers.list(
+      { ...q, page: q.page ?? 1, limit: q.limit ?? 20 },
+      { pii: a.permissions.has('pii:read') },
+    );
+  }
+
+  @ApiTags('Admin Customers')
+  @Get('customers/summary')
+  @RequirePermissions('order:read:all')
+  @ApiOperation({ summary: 'Customer counters: purchased / not purchased / new / established' })
+  customersSummary() {
+    return this.customers.summary();
+  }
+
+  @ApiTags('Admin Customers')
+  @Get('customers/:id')
+  @RequirePermissions('order:read:all')
+  @ApiOperation({ summary: 'One customer with latest orders' })
+  getCustomer(@CurrentAuth() a: AuthContext, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.customers.get(id, { pii: a.permissions.has('pii:read') });
   }
 
   @ApiTags('Admin System')

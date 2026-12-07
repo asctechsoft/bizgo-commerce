@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import type { AdminOrderAction, AdminOrderDetail, OrderStatus } from '@bizgo/contracts';
-import { Badge, Button, Field, Skeleton, TextInput } from '@bizgo/ui-web';
+import type { AdminOrderAction, AdminOrderDetail, Carrier, OrderStatus } from '@bizgo/contracts';
+import { Badge, Button, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
@@ -73,6 +73,7 @@ function Detail() {
   const [done, setDone] = useState(false);
   const [flash, setFlash] = useState(false);
   const [cancelReason, setCancelReason] = useState('OUT_OF_STOCK');
+  const [carriers, setCarriers] = useState<Carrier[] | null>(null);
   const key = useRef<{ id: string; key: string } | null>(null);
   const retry = useRef<(() => Promise<void>) | null>(null);
 
@@ -87,6 +88,15 @@ function Detail() {
   useEffect(() => {
     void load();
   }, [load]);
+  // carriers are only needed for the hand-over form
+  const readyToShip = o?.status === 'READY_TO_SHIP';
+  useEffect(() => {
+    if (!readyToShip) return;
+    api.admin.carriers
+      .list({ activeOnly: true })
+      .then(setCarriers)
+      .catch(() => setCarriers([]));
+  }, [api, readyToShip]);
   const live = useLive(() => {
     void load();
     setFlash(true);
@@ -123,9 +133,17 @@ function Detail() {
   function ship(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const carrier = String(f.get('carrier') ?? '').trim();
     const trackingCode = String(f.get('trackingCode') ?? '').trim();
-    void run('ship', (k) => api.admin.orders.act(id, 'ship', k, { carrier, trackingCode }));
+    const picked = String(f.get('carrierId') ?? '').trim();
+    const carrier = String(f.get('carrier') ?? '').trim();
+    void run('ship', (k) =>
+      api.admin.orders.act(
+        id,
+        'ship',
+        k,
+        picked ? { carrierId: picked, trackingCode } : { carrier, trackingCode },
+      ),
+    );
   }
   function fee(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -483,9 +501,36 @@ function Detail() {
                       className="mt-4 rounded-control border border-line p-3"
                     >
                       <b>{t('ship')}</b>
-                      <Field id="carrier" label={t('carrier')}>
-                        {(f) => <TextInput {...f} name="carrier" maxLength={80} required />}
-                      </Field>
+                      {carriers && carriers.length > 0 ? (
+                        <Field id="carrierId" label={t('carrier')}>
+                          {(f) => (
+                            <SelectInput {...f} name="carrierId" required defaultValue="">
+                              <option value="" disabled>
+                                {t('carrierPick')}
+                              </option>
+                              {carriers.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </SelectInput>
+                          )}
+                        </Field>
+                      ) : (
+                        <>
+                          <Field id="carrier" label={t('carrier')}>
+                            {(f) => <TextInput {...f} name="carrier" maxLength={80} required />}
+                          </Field>
+                          {carriers ? (
+                            <p className="mt-0 text-[12px] text-muted">
+                              {t('carrierSetup')}{' '}
+                              <Link href="/admin/shipping" className="font-semibold text-green">
+                                →
+                              </Link>
+                            </p>
+                          ) : null}
+                        </>
+                      )}
                       <Field id="trackingCode" label={t('trackingCode')}>
                         {(f) => <TextInput {...f} name="trackingCode" maxLength={80} required />}
                       </Field>

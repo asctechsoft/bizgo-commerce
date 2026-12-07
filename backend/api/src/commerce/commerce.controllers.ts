@@ -27,11 +27,15 @@ import {
   RequireFreshMfa,
   RequirePermissions,
 } from '../auth/decorators';
+import { CarriersService } from './carriers.service';
 import { CartService } from './cart.service';
 import { DashboardService } from './dashboard.service';
 import {
   AdjustmentDto,
   CancelOrderDto,
+  CarrierCreateDto,
+  CarrierUpdateDto,
+  CarriersQueryDto,
   CartAddDto,
   CartPatchDto,
   CostCreateDto,
@@ -269,6 +273,7 @@ export class MeSupportController {
 export class AdminCommerceController {
   constructor(
     private readonly variants: VariantsAdminService,
+    private readonly carriers: CarriersService,
     private readonly inventory: InventoryService,
     private readonly orders: OrdersService,
     private readonly idempotency: IdempotencyService,
@@ -287,6 +292,35 @@ export class AdminCommerceController {
   @RequirePermissions('order:read:all')
   dashboardTopProducts(@Query() q: DashboardQueryDto) {
     return this.dashboard.topProducts(q.days ?? 30, q.limit ?? 5);
+  }
+
+  @Get('carriers')
+  @RequirePermissions('order:read:all')
+  @ApiOperation({ summary: 'Shipping carriers (owner-configured; nothing is seeded)' })
+  listCarriers(@Query() q: CarriersQueryDto) {
+    return this.carriers.list({ activeOnly: q.activeOnly === true });
+  }
+
+  @Post('carriers')
+  @RequirePermissions('shipment:manage')
+  createCarrier(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: CarrierCreateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.carriers.create(a.userId, dto, m.requestId);
+  }
+
+  @Patch('carriers/:id')
+  @RequirePermissions('shipment:manage')
+  @ApiOperation({ summary: 'Rename / edit / (de)activate. Carriers are never deleted.' })
+  updateCarrier(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: CarrierUpdateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.carriers.update(a.userId, id, dto, m.requestId);
   }
 
   @Post('variants')
@@ -423,7 +457,7 @@ export class AdminCommerceController {
     dto: OrderActionDto,
     key: string | undefined,
     m: Meta,
-    shipment?: { carrier: string; trackingCode: string },
+    shipment?: { carrier?: string; carrierId?: string; trackingCode: string },
   ) {
     return this.orders
       .adminAction(
@@ -559,7 +593,8 @@ export class AdminCommerceController {
     @RequestMeta() m: Meta,
   ) {
     return this.act(a, id, 'SHIP', dto, k, m, {
-      carrier: dto.carrier,
+      ...(dto.carrierId ? { carrierId: dto.carrierId } : {}),
+      ...(dto.carrier ? { carrier: dto.carrier } : {}),
       trackingCode: dto.trackingCode,
     });
   }

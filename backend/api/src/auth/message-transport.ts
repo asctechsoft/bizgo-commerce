@@ -13,12 +13,17 @@ export interface OutboundMessage {
 }
 
 /**
- * Delivery port for OTP / recovery messages. Real providers (email/SMS/Zalo) are blocked on D15.
- * Production without a provider fails closed with 503 OTP_DELIVERY_NOT_CONFIGURED.
+ * Delivery port for OTP / recovery messages. E-mail goes over SMTP when configured (ADR-0022); SMS/Zalo providers
+ * are still blocked on D15. Without any channel it fails closed with 503 OTP_DELIVERY_NOT_CONFIGURED.
  */
 export abstract class MessageTransport {
   abstract isConfigured(): boolean;
   abstract send(message: OutboundMessage): Promise<void>;
+
+  /** Refuse early when this channel cannot reach that kind of target (e.g. e-mail only, phone number given). */
+  assertCanDeliver(_type: IdentityType): void {
+    this.assertConfigured();
+  }
 
   assertConfigured(): void {
     if (!this.isConfigured()) {

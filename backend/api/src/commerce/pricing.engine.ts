@@ -9,6 +9,8 @@ export type StorageClassName = 'DRY' | 'AMBIENT' | 'CHILLED' | 'FROZEN' | 'FRAGI
 export interface PriceRuleInput {
   minQty: number;
   unitPriceVnd: bigint;
+  /** Staff-entered original price, display only (ADR-0020). Never used to charge. */
+  compareAtVnd?: bigint | null;
   validFrom: Date;
   validTo: Date | null;
   priority: number;
@@ -67,12 +69,48 @@ export interface QuoteResult {
   blockers: QuoteBlocker[];
 }
 
+function liveRule(rules: PriceRuleInput[], qty: number, now: Date): PriceRuleInput | undefined {
+  return rules
+    .filter((r) => r.validFrom <= now && (r.validTo === null || r.validTo > now) && r.minQty <= qty)
+    .sort((a, b) => b.minQty - a.minQty || b.priority - a.priority)[0];
+}
+
 /** Best matching price: highest min_qty not above `qty`, then highest priority; only rules valid at `now`. */
 export function resolveUnitPrice(rules: PriceRuleInput[], qty: number, now: Date): bigint | null {
-  const live = rules
-    .filter((r) => r.validFrom <= now && (r.validTo === null || r.validTo > now) && r.minQty <= qty)
-    .sort((a, b) => b.minQty - a.minQty || b.priority - a.priority);
-  return live[0]?.unitPriceVnd ?? null;
+  return liveRule(rules, qty, now)?.unitPriceVnd ?? null;
+}
+
+/**
+ * Whole-percent discount between an original and the charged price, rounded DOWN so a badge never promises more
+ * than the customer gets. null when there is no original price, it is not higher, or the gap is under 1%.
+ */
+export function discountPercent(
+  unitPriceVnd: bigint,
+  compareAtVnd: bigint | null | undefined,
+): number | null {
+  if (compareAtVnd === null || compareAtVnd === undefined || compareAtVnd <= unitPriceVnd)
+    return null;
+  const pct = Number(((compareAtVnd - unitPriceVnd) * 100n) / compareAtVnd);
+  return pct >= 1 ? pct : null;
+}
+
+/** Charged price plus the optional display-only original price and the derived discount, at `qty`. */
+export function resolvePrice(
+  rules: PriceRuleInput[],
+  qty: number,
+  now: Date,
+): { unitPriceVnd: bigint; compareAtVnd: bigint | null; discountPercent: number | null } | null {
+  const r = liveRule(rules, qty, now);
+  if (!r) return null;
+  const compareAt =
+    r.compareAtVnd !== null && r.compareAtVnd !== undefined && r.compareAtVnd > r.unitPriceVnd
+      ? r.compareAtVnd
+      : null;
+  return {
+    unitPriceVnd: r.unitPriceVnd,
+    compareAtVnd: compareAt,
+    discountPercent: discountPercent(r.unitPriceVnd, compareAt),
+  };
 }
 
 export function computeQuote(

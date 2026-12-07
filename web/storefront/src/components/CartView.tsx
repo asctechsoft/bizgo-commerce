@@ -11,6 +11,7 @@ import { useLoad } from '@/lib/use-load';
 import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 import { CART_CHANGED } from './HeaderTools';
+import { Thumb } from './OrdersView';
 
 const TH = 'border-b border-line p-3.5';
 const TD = 'border-b border-line p-3.5';
@@ -92,13 +93,18 @@ export function CartView() {
               {items.map((i) => (
                 <tr key={i.id} className="text-[12px]">
                   <td className={TD}>
-                    <b>{i.name}</b>
-                    <div className="text-[10px] text-muted">{i.packLabel}</div>
-                    {!i.available ? (
-                      <div role="alert" className="text-[11px] font-semibold text-danger">
-                        {t('unavailable')}
+                    <div className="flex items-center gap-3">
+                      <Thumb src={i.imageUrl} name={i.name} />
+                      <div>
+                        <b>{i.name}</b>
+                        <div className="text-[10px] text-muted">{i.packLabel}</div>
+                        {!i.available ? (
+                          <div role="alert" className="text-[11px] font-semibold text-danger">
+                            {t('unavailable')}
+                          </div>
+                        ) : null}
                       </div>
-                    ) : null}
+                    </div>
                   </td>
                   <td className={`${TD} whitespace-nowrap`}>
                     {formatVnd(i.unitPriceVnd) ?? t('priceNotSet')}

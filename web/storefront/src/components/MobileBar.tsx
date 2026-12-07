@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { CART_TARGET_ATTR } from '@/lib/fly-to-cart';
 
 const ITEMS = [
   { href: '/', key: 'home', icon: '🏠' },
@@ -35,7 +36,11 @@ export function MobileBar() {
             aria-current={active ? 'page' : undefined}
             className={`flex min-h-tap min-w-tap flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold ${active ? 'text-green' : 'text-[#64786b]'}`}
           >
-            <span aria-hidden="true" className="text-xl leading-none">
+            <span
+              aria-hidden="true"
+              {...(i.key === 'cart' ? { [CART_TARGET_ATTR]: '' } : {})}
+              className="text-xl leading-none"
+            >
               {i.icon}
             </span>
             {t(i.key)}

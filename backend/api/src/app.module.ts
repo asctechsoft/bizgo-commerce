@@ -8,6 +8,7 @@ import {
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
+import { CustomersService } from './admin/customers.service';
 import { StaffService } from './admin/staff.service';
 import { AuthModule } from './auth/auth.module';
 import { CartService } from './commerce/cart.service';
@@ -25,6 +26,8 @@ import { OrdersService } from './commerce/orders.service';
 import { SupportService } from './commerce/support.service';
 import { QuoteService } from './commerce/quote.service';
 import { SettingsService } from './commerce/settings.service';
+import { CategoriesAdminService } from './catalog/categories-admin.service';
+import { CarriersService } from './commerce/carriers.service';
 import { VariantsAdminService } from './commerce/variants-admin.service';
 import { CatalogController, MediaController } from './catalog/catalog.controller';
 import { MediaStorage } from './catalog/media.storage';
@@ -68,6 +71,7 @@ export class AppModule implements NestModule {
         MeService,
         AdminService,
         StaffService,
+        CustomersService,
         SettingsService,
         InventoryService,
         QuoteService,
@@ -77,6 +81,8 @@ export class AppModule implements NestModule {
         OrderEventsService,
         SupportService,
         VariantsAdminService,
+        CarriersService,
+        CategoriesAdminService,
         ContentService,
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         { provide: APP_INTERCEPTOR, useClass: EnvelopeInterceptor },
