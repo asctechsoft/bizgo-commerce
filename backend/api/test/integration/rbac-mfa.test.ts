@@ -133,14 +133,31 @@ describe('MFA for privileged roles (ADR-0002, D20)', () => {
       .expect(200);
   });
 
-  it('privileged sessions are short-lived (8 h idle / 24 h absolute)', async () => {
+  it('admin sessions last the 24 h working window and no longer (ADR-0029)', async () => {
     await t.createUser({ identity: 'mfa5@example.test', password: PW, roles: ['OWNER'] });
     const l = await t.login('mfa5@example.test', PW, 'ADMIN');
+    const refresh = (token: string) =>
+      request(t.server)
+        .post('/v1/auth/refresh')
+        .set('X-Client', 'mobile')
+        .send({ refreshToken: token, realm: 'ADMIN' });
+    // 9 h later the person is still signed in (it used to end at 8 h idle)
+    t.clock.advance(9 * 60 * 60 * 1000);
+    const again = await refresh(l.refreshToken);
+    expect(again.status).toBe(200);
+    // the 24 h cap from the first sign-in still ends the session
+    t.clock.advance(16 * 60 * 60 * 1000);
+    expect((await refresh(again.body.data.refreshToken)).status).toBe(401);
+  });
+
+  it('factory sessions stay short-lived (8 h idle)', async () => {
+    await t.createUser({ identity: 'mfa6@example.test', password: PW, roles: ['FACTORY_MANAGER'] });
+    const l = await t.login('mfa6@example.test', PW, 'FACTORY');
     t.clock.advance(9 * 60 * 60 * 1000);
     const r = await request(t.server)
       .post('/v1/auth/refresh')
       .set('X-Client', 'mobile')
-      .send({ refreshToken: l.refreshToken, realm: 'ADMIN' });
+      .send({ refreshToken: l.refreshToken, realm: 'FACTORY' });
     expect(r.status).toBe(401);
   });
 

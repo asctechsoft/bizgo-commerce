@@ -1366,6 +1366,86 @@
         ]
       }
     },
+    "/v1/admin/settings/store": {
+      "get": {
+        "operationId": "AdminController_storeProfileGet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Shop profile as the owner entered it (empty until filled in)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Settings"
+        ]
+      },
+      "put": {
+        "operationId": "AdminController_storeProfileUpdate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the shop profile; audited with the changed field names only",
+        "tags": [
+          "Admin Catalog",
+          "Admin Settings"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/reset-mfa": {
+      "post": {
+        "operationId": "AdminController_resetUserMfa",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a staff member authenticator and recovery codes; they sign out and enrol again at next login",
+        "tags": [
+          "Admin Catalog",
+          "Admin Users"
+        ]
+      }
+    },
     "/v1/cart": {
       "get": {
         "operationId": "CartController_get",
@@ -4730,6 +4810,42 @@
           }
         }
       },
+      "StoreProfileDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "shortName": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phone": {
+            "type": "string",
+            "description": "Digits, spaces and + ( ) - ."
+          },
+          "email": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "website": {
+            "type": "string",
+            "description": "http(s) address"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "CartAddDto": {
         "type": "object",
         "properties": {
@@ -5495,6 +5611,10 @@
           },
           "newPassword": {
             "type": "string"
+          },
+          "mfaCode": {
+            "type": "string",
+            "description": "Authenticator code or a recovery code. Required when the account has two-factor authentication set up."
           }
         },
         "required": [

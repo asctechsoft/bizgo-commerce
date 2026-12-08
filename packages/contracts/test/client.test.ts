@@ -106,4 +106,70 @@ describe('admin commerce client', () => {
       }),
     );
   });
+
+  describe('autoRefresh', () => {
+    const expired = () =>
+      json(401, { code: 'UNAUTHENTICATED', message: 'x', details: [], requestId: 'r' });
+    const ok = () => json(200, { data: { pending: 1 }, meta: { requestId: 'r' } });
+    const urlOf = (c: unknown[]) => String(c[0]);
+
+    it('renews the session once for parallel 401s and retries each call', async () => {
+      let refreshed = false;
+      const fetchImpl = vi.fn(async (url: string) => {
+        if (url.endsWith('/v1/auth/refresh')) {
+          refreshed = true;
+          return json(200, { data: {}, meta: { requestId: 'r' } });
+        }
+        return refreshed ? ok() : expired();
+      }) as unknown as typeof fetch;
+      const api = createApiClient({
+        baseUrl: 'http://api',
+        fetchImpl,
+        realm: 'ADMIN',
+        credentials: 'include',
+        autoRefresh: true,
+      });
+      const [a, b] = await Promise.all([api.admin.orders.summary(), api.admin.orders.summary()]);
+      expect(a).toBeTruthy();
+      expect(b).toBeTruthy();
+      const calls = (fetchImpl as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+      expect(calls.filter((c) => urlOf(c).endsWith('/v1/auth/refresh'))).toHaveLength(1);
+    });
+
+    it('gives up with the original 401 when the refresh fails, and never loops', async () => {
+      const fetchImpl = vi.fn(async (url: string) =>
+        url.endsWith('/v1/auth/refresh') ? expired() : expired(),
+      ) as unknown as typeof fetch;
+      const api = createApiClient({
+        baseUrl: 'http://api',
+        fetchImpl,
+        realm: 'ADMIN',
+        autoRefresh: true,
+      });
+      await expect(api.admin.orders.summary()).rejects.toMatchObject({
+        status: 401,
+        code: 'UNAUTHENTICATED',
+      });
+      expect((fetchImpl as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(2);
+    });
+
+    it('stays off unless asked, and ignores MFA_REQUIRED', async () => {
+      const plain = vi.fn(async () => expired()) as unknown as typeof fetch;
+      const off = createApiClient({ baseUrl: 'http://api', fetchImpl: plain, realm: 'ADMIN' });
+      await expect(off.admin.orders.summary()).rejects.toMatchObject({ status: 401 });
+      expect(plain).toHaveBeenCalledTimes(1);
+
+      const mfa = vi.fn(async () =>
+        json(401, { code: 'MFA_REQUIRED', message: 'x', details: [], requestId: 'r' }),
+      ) as unknown as typeof fetch;
+      const on = createApiClient({
+        baseUrl: 'http://api',
+        fetchImpl: mfa,
+        realm: 'ADMIN',
+        autoRefresh: true,
+      });
+      await expect(on.admin.orders.summary()).rejects.toMatchObject({ code: 'MFA_REQUIRED' });
+      expect(mfa).toHaveBeenCalledTimes(1);
+    });
+  });
 });

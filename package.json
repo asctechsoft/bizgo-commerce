@@ -20,6 +20,7 @@
     "db:migrate:deploy": "pnpm --filter @bizgo/db migrate:deploy",
     "db:seed": "pnpm --filter @bizgo/db seed",
     "owner:bootstrap": "pnpm --filter @bizgo/api owner:bootstrap",
+    "mfa:reset": "pnpm --filter @bizgo/api mfa:reset",
     "stack:build": "node scripts/dev-stack.mjs build",
     "stack:start": "node scripts/dev-stack.mjs start",
     "gate": "node scripts/gate.mjs",

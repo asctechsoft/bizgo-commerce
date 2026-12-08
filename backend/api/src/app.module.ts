@@ -10,6 +10,7 @@ import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { CustomersService } from './admin/customers.service';
 import { StaffService } from './admin/staff.service';
+import { StoreProfileService } from './admin/store-profile.service';
 import { AuthModule } from './auth/auth.module';
 import { CartService } from './commerce/cart.service';
 import {
@@ -74,6 +75,7 @@ export class AppModule implements NestModule {
         MeService,
         AdminService,
         StaffService,
+        StoreProfileService,
         CustomersService,
         SettingsService,
         InventoryService,

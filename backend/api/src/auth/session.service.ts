@@ -20,13 +20,16 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-/** ADR-0002: privileged realms have short idle/absolute lifetimes. */
+/**
+ * ADR-0002: privileged realms have short lifetimes. ADR-0029: back-office staff stay signed in for the whole
+ * 24h working window (idle = absolute); the 15-minute access token is renewed silently by the web client.
+ */
 export const SESSION_TTL: Record<
   SessionRealm,
   { access: number; refresh: number; absolute: number }
 > = {
   CUSTOMER: { access: 15 * MIN, refresh: 30 * DAY, absolute: 90 * DAY },
-  ADMIN: { access: 15 * MIN, refresh: 8 * HOUR, absolute: 24 * HOUR },
+  ADMIN: { access: 15 * MIN, refresh: 24 * HOUR, absolute: 24 * HOUR },
   FACTORY: { access: 15 * MIN, refresh: 8 * HOUR, absolute: 24 * HOUR },
 };
 

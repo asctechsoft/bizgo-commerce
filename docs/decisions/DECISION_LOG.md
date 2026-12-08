@@ -23,7 +23,7 @@
 | D17 | BLOCKED_DECISION | Minimum/maximum order value, weight, parcel limits                                                       | TBD             | TBD   | TBD  | `checkout/quote` blockers                             |
 | D18 | BLOCKED_DECISION | Definition of combo/set bundles                                                                          | TBD             | TBD   | TBD  | bundles (P1)                                          |
 | D19 | BLOCKED_DECISION | Reviews: eligibility & moderation                                                                        | TBD             | TBD   | TBD  | reviews (P1)                                          |
-| D20 | BLOCKED_DECISION | Privileged-account MFA method & recovery process                                                         | TBD             | TBD   | TBD  | auth, owner bootstrap                                 |
+| D20 | DECIDED | Privileged-account MFA method & recovery process                                                         | Owner (chat)    | 2026-12-08 | ADR-0027 | auth, owner bootstrap                                 |
 | D21 | BLOCKED_DECISION | Public contact details (hotline, email, hours, warehouse address, social links) and service-area wording | TBD             | TBD   | TBD  | `site.contact` setting, `/lien-he`                    |
 | D22 | BLOCKED_DECISION | Wholesale tier policy (names, discount %, monthly thresholds, perks); B2B price/discount display rules  | TBD             | TBD   | TBD  | `site.wholesale_tiers` setting, `/mua-si`             |
 | D23 | BLOCKED_DECISION | Lead handling: who answers quote/contact forms, response SLA wording, newsletter provider and consent text | TBD          | TBD   | TBD  | `inquiries`, newsletter signup                        |
@@ -71,7 +71,7 @@
   - **Temporary passwords** are generated server-side, shown to the OWNER once in the API response, stored only hashed, never logged or audited. The OWNER hands them over out of band.
   - **Protection rules.** An actor cannot lock, demote or reset themselves through this API (use change-password), and the last active OWNER can never be locked or demoted (`ACCOUNT_PROTECTED`). Role change, lock and password reset revoke that user's sessions. Every write is audited with ids and changed fields, no secrets.
   - **Forgot / reset password** UI added for admin; the API already issued reset tokens. Delivery uses the OTP transport: dev console in development, **503 `OTP_DELIVERY_NOT_CONFIGURED` in production** until an e-mail/SMS provider is chosen (**BLOCKED_DECISION D15**). The UI says so instead of pretending a message was sent. The response never reveals whether the e-mail exists.
-- Not changed: MFA for OWNER/ACCOUNTANT stays mandatory. MFA reset/recovery remains **D20** (blocked); a lost authenticator still needs a developer-assisted procedure.
+- Not changed: MFA for OWNER/ACCOUNTANT stays mandatory. MFA reset/recovery is decided in ADR-0027 (D20).
 - Reverting: the migration only adds a defaulted column; the guard rule is a single check on the flag.
 
 ## ADR-0020 — Catalogue prices, original price and discount percent come from back-office data (2026-12-07)
@@ -141,3 +141,35 @@
 - Not built: Excel export (needs an owner decision on personal-data export), an "Đại lý" type, customer codes, avatars, edit/lock actions, per-metric growth versus the previous period (only "new customers" has a real previous period).
 - Reverting: remove the routes and page; the menu entry becomes the "not built" placeholder again.
 
+
+## ADR-0027 — Second-factor reset and break-glass recovery, D20 (2026-12-08)
+- Context: MFA is mandatory for OWNER and ACCOUNTANT. A lost phone plus lost recovery codes locked the account out, and the only remedy was an undocumented database edit. Recovery codes, the authenticator secret and sessions live in the database that issued them, so a machine with its own database is a separate enrolment.
+- Decision (no migration):
+  1. **OWNER resets someone else:** `POST /v1/admin/users/:id/reset-mfa` (`user:manage`, fresh MFA within 5 minutes). Deletes the authenticator and recovery codes, revokes all sessions of that person, audit `staff.mfa_reset`. The password is untouched; the next sign-in forces a new enrolment, which shows a new set of recovery codes once. Refused for yourself (ACCOUNT_PROTECTED), for accounts with no factor (INVALID_STATE_TRANSITION) and for customers (NOT_FOUND).
+  2. **OWNER locked out:** `pnpm mfa:reset` (env `MFA_RESET_EMAIL` or a prompt) on a machine with `DATABASE_URL`. Same effect for one staff account, audit `auth.mfa_reset_cli` with actor role SYSTEM_CLI. Never an HTTP route; whoever can run it already has database access.
+  3. Normal recovery is unchanged: a recovery code typed in the code box signs in once and is then burned.
+- Rejected: email or SMS recovery and security questions (weaker than the factor they replace, phishable); a self-service reset on the login screen.
+- Not built: regenerating recovery codes while signed in, hardware keys and passkeys.
+- Build robustness: `node scripts/dev-stack.mjs build` now installs packages when `node_modules` is older than `pnpm-lock.yaml` and regenerates the Prisma client when `prisma/schema.prisma` changed (hash stamp inside `node_modules`), instead of failing with missing packages or Prisma types on another machine. If the client must be regenerated while the stack runs (Windows file lock) it stops with a clear message. `start` says to build first when nothing is built.
+- Reverting: remove the route, CLI and UI action; the manual database procedure returns.
+
+## ADR-0028 — Password recovery of accounts with a second factor needs the factor too (2026-12-08)
+- Context: the emailed reset link alone let anyone who controls the mailbox set a new password on an OWNER or ACCOUNTANT account, bypassing MFA. The owner asked that a forgotten password for the owner account goes to the registered email and then also asks for an authenticator or recovery code.
+- Decision (no migration): `POST /v1/auth/password/reset` takes an optional `mfaCode`. When the account has a confirmed second factor the code is mandatory: a TOTP code or a single-use recovery code (same rate limit of 5 attempts per 15 minutes, replay protection and one-use rule as sign-in). Missing code answers `401 MFA_REQUIRED`, a wrong one `400 OTP_INVALID`; neither consumes the link, so the person can retry with the right code. A used recovery code is burned and audited (`auth.mfa_recovery_code_used`). The factor itself is kept, so the next sign-in still asks for it. Accounts without a factor (customers, staff who never enrolled) reset with the link alone as before.
+- UI: the reset page shows the code field after the server says it is required.
+- Not changed: the forgot step still answers the same for every identity and sends the link only to a verified email; real delivery needs SMTP (D15). Staff creation and the owner-issued temporary password are unchanged.
+- Dev: `scripts/dev-stack.mjs` no longer creates a default `owner@bizgo.local`; the first OWNER comes from `OWNER_EMAIL`/`OWNER_PASSWORD` (`.env.local`, gitignored) or `pnpm owner:bootstrap`.
+- Reverting: drop the check in `resetPassword`; the link alone works again.
+
+## ADR-0029 — Back-office staff stay signed in for 24 hours (2026-12-08)
+- Context: staff were sent back to the login page after a few minutes. Two causes: the web client never renewed the 15-minute access cookie (the API already rotates refresh tokens, nothing called it), and the ADMIN refresh window was 8 hours. The owner asked for a 24-hour session.
+- Decision (no migration): ADMIN realm `SESSION_TTL` becomes access 15 min, refresh 24 h, absolute 24 h. The access token stays short; `createApiClient({ autoRefresh: true })` (used by the back-office) answers a `401 UNAUTHENTICATED` by calling `POST /v1/auth/refresh` once (shared by parallel calls, because the refresh token rotates and reuse revokes the family) and retries the original request. A failed refresh leaves the 401, which the gate turns into the login page. Refresh keeps `mfaVerifiedAt`, so the second factor is not asked again inside the window; sensitive routes still need a fresh code within 5 minutes (`RequireFreshMfa`).
+- Not changed: FACTORY keeps 8 h idle, CUSTOMER keeps 30 days; the 24 h absolute cap still ends every back-office session. Restarting the API does not end sessions (they live in PostgreSQL).
+- Supersedes the 8-hour ADMIN idle limit of ADR-0002. Reverting: set ADMIN `refresh` back to `8 * HOUR` and drop `autoRefresh`.
+
+## ADR-0030 — Shop profile lives in the settings table; the settings screen only offers what exists (2026-12-08)
+- Context: the owner supplied a settings mock with ten groups, logo upload, brand colour and sample contact data. Only some of it has a backend, and the sample phone, address and e-mail are not facts about the shop.
+- Decision (no migration): the shop profile (name, short name, description, phone, e-mail, address, website) is stored as `store.*` rows of the existing `settings` table and served by `GET/PUT /v1/admin/settings/store` (`settings:write`, OWNER). Every field except the brand name `BizGo` starts empty. A write is validated (name 2-100, e-mail, phone characters, http(s) website, length limits), runs in one transaction with its audit row (`settings.store_updated`) and records only which fields changed, never the values. An update that changes nothing writes and logs nothing.
+- UI: `/admin/settings` has the left list and a right panel. Panels: shop profile and back-office look (light/dark/system, per browser). Shipping, payments, accounts and security open their own screens. System options, notifications, backup and about show "Sắp có". Logo upload and brand colour are not offered: there is no asset pipeline for shop images and a colour that does not change the theme would be a fake control.
+- Not changed: nothing reads the profile yet (storefront, e-mails, invoices). Showing a seller identity publicly depends on the undecided registered-seller text, so it is a follow-up for the owner's answer.
+- Reverting: remove the two routes and the screen; the `store.*` rows can stay or be deleted.

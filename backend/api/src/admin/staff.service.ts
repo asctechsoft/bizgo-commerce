@@ -301,6 +301,44 @@ export class StaffService {
     return { temporaryPassword };
   }
 
+  /**
+   * Remove someone's authenticator and recovery codes so they enrol again at next sign-in (lost phone, lost
+   * recovery codes). OWNER only, fresh MFA required at the route. Not for yourself: an OWNER who lost the
+   * device uses the server-side break-glass command instead (ADR-0027).
+   */
+  async resetMfa(actor: AuthContext, id: string, meta: Meta): Promise<StaffUserDto> {
+    const target = await this.staffOrThrow(id);
+    if (id === actor.userId) {
+      throw new AppError(
+        'ACCOUNT_PROTECTED',
+        'Không tự đặt lại xác thực của chính bạn được. Nếu mất thiết bị, hãy dùng lệnh khẩn cấp trên máy chủ.',
+      );
+    }
+    const enrolled = target.mfaCredential;
+    if (!enrolled) {
+      throw new AppError('INVALID_STATE_TRANSITION', 'Tài khoản này chưa cài xác thực hai lớp.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.mfaCredential.delete({ where: { userId: id } });
+      await this.audit.record(
+        {
+          actorId: actor.userId,
+          actorRole: actor.roles.join(','),
+          action: 'staff.mfa_reset',
+          entityType: 'user',
+          entityId: id,
+          before: { mfaEnrolled: !!enrolled.confirmedAt },
+          after: { mfaEnrolled: false },
+          requestId: meta.requestId,
+        },
+        tx,
+      );
+    });
+    // Sessions that passed the old second factor must not outlive it.
+    await this.sessions.revokeAllForUser(id, 'MFA_RESET_BY_OWNER');
+    return this.toDto(await this.staffOrThrow(id));
+  }
+
   // ───────────────────────────── helpers ─────────────────────────────
 
   private assertStaffRole(code: RoleCode): void {

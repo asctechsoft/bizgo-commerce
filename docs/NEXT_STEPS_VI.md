@@ -17,7 +17,7 @@ node scripts/dev-stack.mjs build   # build API + 2 web (lần đầu hoặc sau 
 node scripts/dev-stack.mjs start   # DB nhúng + fixtures TEST + OWNER dev + API + web (Ctrl+C để dừng)
 ```
 Sau đó: web khách http://localhost:3000, quản trị http://localhost:3001/admin/login, API http://localhost:4000 (mã OTP in ở log `[api]`).
-OWNER dev: `owner@bizgo.local` / `Bz-Dev-Only-Pass-98765` (chỉ dùng máy dev; lần đăng nhập đầu phải đăng ký TOTP). Địa chỉ giao thử: tỉnh `Hà Nội` hoặc `Hồ Chí Minh`.
+OWNER: không còn tài khoản mặc định. Đặt `OWNER_EMAIL` và `OWNER_PASSWORD` trong `.env.local` (không đưa lên git) rồi chạy `node scripts/dev-stack.mjs start`, hoặc chạy `pnpm owner:bootstrap`; lần đăng nhập đầu phải đăng ký TOTP. Địa chỉ giao thử: tỉnh `Hà Nội` hoặc `Hồ Chí Minh`.
 
 ## Chạy lại trên máy (không cần Docker)
 ```bash

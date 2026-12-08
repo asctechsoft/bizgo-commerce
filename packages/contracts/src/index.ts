@@ -158,6 +158,16 @@ export type StaffRoleCode =
   | 'FACTORY_MANAGER'
   | 'FACTORY_STAFF';
 
+export interface StoreProfile {
+  name: string;
+  shortName: string;
+  description: string;
+  phone: string;
+  email: string;
+  address: string;
+  website: string;
+}
+
 export interface StaffUser {
   id: string;
   email: string | null;
@@ -925,6 +935,12 @@ export interface ClientOptions {
   /** Realm hint (X-Realm) for multi-realm endpoints such as /auth/session. */
   realm?: Realm;
   next?: { revalidate?: number | false; tags?: string[] };
+  /**
+   * Browser clients: when a call answers 401 UNAUTHENTICATED (the 15-minute access cookie expired), rotate the
+   * refresh cookie once (shared by all concurrent calls) and retry. Needs `realm`. A refresh that fails leaves
+   * the original 401 for the caller, which sends the user to the login page.
+   */
+  autoRefresh?: boolean;
 }
 
 export function buildQuery(params: Record<string, string | number | undefined | null>): string {
@@ -939,11 +955,40 @@ export function buildQuery(params: Record<string, string | number | undefined | 
 export function createApiClient(opts: ClientOptions) {
   const f = opts.fetchImpl ?? fetch;
 
+  let refreshing: Promise<boolean> | null = null;
+  /** One refresh at a time: the refresh token rotates, so two parallel calls would trip reuse detection. */
+  function refreshSession(): Promise<boolean> {
+    refreshing ??= (async () => {
+      try {
+        const res = await f(`${opts.baseUrl}/v1/auth/refresh`, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...(opts.realm ? { 'X-Realm': opts.realm } : {}),
+          },
+          credentials: opts.credentials ?? 'omit',
+          body: JSON.stringify(opts.realm ? { realm: opts.realm } : {}),
+        });
+        return res.ok;
+      } catch {
+        return false;
+      } finally {
+        // let calls that were already waiting share this outcome, then allow a later refresh
+        setTimeout(() => {
+          refreshing = null;
+        }, 0);
+      }
+    })();
+    return refreshing;
+  }
+
   async function request<T>(
     method: string,
     path: string,
     body?: unknown,
     extraHeaders?: Record<string, string>,
+    retried = false,
   ): Promise<Envelope<T>> {
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     if (opts.realm) headers['X-Realm'] = opts.realm;
@@ -976,6 +1021,18 @@ export function createApiClient(opts: ClientOptions) {
     }
     if (!res.ok) {
       const b = json as Partial<ApiErrorBody>;
+      if (
+        res.status === 401 &&
+        b.code === 'UNAUTHENTICATED' &&
+        opts.autoRefresh &&
+        opts.realm &&
+        !retried &&
+        !path.startsWith('/v1/auth/login') &&
+        !path.startsWith('/v1/auth/refresh') &&
+        !path.startsWith('/v1/auth/logout')
+      ) {
+        if (await refreshSession()) return request<T>(method, path, body, extraHeaders, true);
+      }
       throw new ApiError(res.status, {
         code: b.code ?? 'INTERNAL_ERROR',
         message: b.message ?? 'Đã có lỗi xảy ra.',
@@ -1061,7 +1118,7 @@ export function createApiClient(opts: ClientOptions) {
       session: async () => (await request<SessionView>('GET', '/v1/auth/session')).data,
       forgotPassword: async (b: { identity: string }) =>
         (await request<{ accepted: true }>('POST', '/v1/auth/password/forgot', b)).data,
-      resetPassword: async (b: { token: string; newPassword: string }) =>
+      resetPassword: async (b: { token: string; newPassword: string; mfaCode?: string }) =>
         (await request<{ reset: true }>('POST', '/v1/auth/password/reset', b)).data,
       changePassword: async (b: { currentPassword: string; newPassword: string }) =>
         (await request<{ changed: true }>('POST', '/v1/auth/password/change', b)).data,
@@ -1184,6 +1241,15 @@ export function createApiClient(opts: ClientOptions) {
               `/v1/admin/users/${id}/reset-password`,
             )
           ).data,
+        resetMfa: async (id: string) =>
+          (await request<StaffUser>('POST', `/v1/admin/users/${id}/reset-mfa`)).data,
+      },
+      settings: {
+        store: {
+          get: async () => (await request<StoreProfile>('GET', '/v1/admin/settings/store')).data,
+          update: async (b: StoreProfile) =>
+            (await request<StoreProfile>('PUT', '/v1/admin/settings/store', b)).data,
+        },
       },
       dashboard: {
         sales: async (days = 7) =>

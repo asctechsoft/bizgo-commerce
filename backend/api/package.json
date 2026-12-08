@@ -13,7 +13,8 @@
     "test:integration": "vitest run test/integration",
     "openapi:export": "tsc -p tsconfig.build.json && node dist/cli/export-openapi.js",
     "openapi:check": "tsc -p tsconfig.build.json && node dist/cli/export-openapi.js --check",
-    "owner:bootstrap": "tsc -p tsconfig.build.json && node dist/cli/owner-bootstrap.js"
+    "owner:bootstrap": "tsc -p tsconfig.build.json && node dist/cli/owner-bootstrap.js",
+    "mfa:reset": "tsc -p tsconfig.build.json && node dist/cli/mfa-reset.js"
   },
   "dependencies": {
     "@bizgo/db": "workspace:*",

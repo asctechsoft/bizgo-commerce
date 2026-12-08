@@ -47,6 +47,8 @@ import { CustomersQueryDto, WholesaleToggleDto } from './customers.dto';
 import { CustomersService } from './customers.service';
 import { StaffCreateDto, StaffUpdateDto } from './staff.dto';
 import { StaffService } from './staff.service';
+import { StoreProfileDto } from './store-profile.dto';
+import { StoreProfileService } from './store-profile.service';
 
 type Meta = { ip: string | null; ua: string | null; requestId: string };
 interface UploadedImage {
@@ -90,6 +92,7 @@ export class AdminController {
     private readonly categoriesAdmin: CategoriesAdminService,
     private readonly staff: StaffService,
     private readonly customers: CustomersService,
+    private readonly storeProfile: StoreProfileService,
   ) {}
 
   @Get('categories')
@@ -395,5 +398,42 @@ export class AdminController {
     @RequestMeta() m: Meta,
   ) {
     return this.staff.resetPassword(a, id, m);
+  }
+
+  @ApiTags('Admin Settings')
+  @Get('settings/store')
+  @RequirePermissions('settings:write')
+  @ApiOperation({ summary: 'Shop profile as the owner entered it (empty until filled in)' })
+  storeProfileGet() {
+    return this.storeProfile.get();
+  }
+
+  @ApiTags('Admin Settings')
+  @Put('settings/store')
+  @RequirePermissions('settings:write')
+  @ApiOperation({ summary: 'Replace the shop profile; audited with the changed field names only' })
+  storeProfileUpdate(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: StoreProfileDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.storeProfile.update(a, dto, m);
+  }
+
+  @ApiTags('Admin Users')
+  @Post('users/:id/reset-mfa')
+  @HttpCode(200)
+  @RequirePermissions('user:manage')
+  @RequireFreshMfa(300)
+  @ApiOperation({
+    summary:
+      'Remove a staff member authenticator and recovery codes; they sign out and enrol again at next login',
+  })
+  resetUserMfa(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.staff.resetMfa(a, id, m);
   }
 }

@@ -112,6 +112,15 @@ export class ResetPasswordDto {
   @IsString()
   @MaxLength(128)
   newPassword!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Authenticator code or a recovery code. Required when the account has two-factor authentication set up.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  mfaCode?: string;
 }
 
 export class ChangePasswordDto {

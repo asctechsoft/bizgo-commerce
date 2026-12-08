@@ -139,6 +139,49 @@ export class MfaService {
     return { verifiedAt, ...(recoveryCodes ? { recoveryCodes } : {}) };
   }
 
+  /**
+   * Check a TOTP or single-use recovery code of an already enrolled account without touching any session
+   * (used by password recovery, ADR-0028). Same rate limit, replay protection and one-use rule as `verify`.
+   */
+  async verifyEnrolled(params: {
+    userId: string;
+    code: string;
+    requestId?: string;
+  }): Promise<void> {
+    const { userId } = params;
+    const code = params.code.trim();
+    await this.limiter.consume(`mfa:${userId}`, 5, 15 * 60);
+    const cred = await this.prisma.mfaCredential.findUnique({ where: { userId } });
+    if (!cred?.confirmedAt) throw new AppError('MFA_REQUIRED', 'Chưa đăng ký xác thực hai lớp.');
+    const invalid = () => new AppError('OTP_INVALID', 'Mã xác thực không đúng.');
+    if (/^\d{6}$/.test(code)) {
+      const secret = decryptAesGcm(this.key, Buffer.from(cred.secretEnc));
+      const step = verifyTotp(secret, code, this.clock.now().getTime());
+      if (step === null) throw invalid();
+      const claimed = await this.prisma.$executeRaw`
+        UPDATE "mfa_credentials" SET "last_used_step" = ${BigInt(step)}
+        WHERE "id" = ${cred.id}::uuid AND ("last_used_step" IS NULL OR "last_used_step" < ${BigInt(step)})`;
+      if (claimed !== 1) throw invalid();
+    } else if (/^[0-9A-Fa-f]{5}-[0-9A-Fa-f]{5}$/.test(code)) {
+      const hash = this.recoveryHash(code);
+      const match = cred.recoveryHashes.find((h) => safeEqual(Buffer.from(h), Buffer.from(hash)));
+      if (!match) throw invalid();
+      const removed = await this.prisma.$executeRaw`
+        UPDATE "mfa_credentials" SET "recovery_hashes" = array_remove("recovery_hashes", ${match})
+        WHERE "id" = ${cred.id}::uuid AND ${match} = ANY("recovery_hashes")`;
+      if (removed !== 1) throw invalid();
+      await this.audit.record({
+        actorId: userId,
+        action: 'auth.mfa_recovery_code_used',
+        entityType: 'user',
+        entityId: userId,
+        requestId: params.requestId ?? null,
+      });
+    } else {
+      throw invalid();
+    }
+  }
+
   /** exposed for tests/diagnostics */
   currentStep(): number {
     return totpStep(this.clock.now().getTime());

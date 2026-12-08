@@ -718,7 +718,7 @@ export class AuthService {
   }
 
   async resetPassword(
-    input: { token: string; newPassword: string },
+    input: { token: string; newPassword: string; mfaCode?: string | undefined },
     meta: ClientMeta,
   ): Promise<void> {
     const invalid = () =>
@@ -734,6 +734,22 @@ export class AuthService {
     if (!row || row.usedAt || row.expiresAt <= this.clock.now()) throw invalid();
     const ident = await this.prisma.identity.findFirst({ where: { userId: row.userId } });
     assertPasswordPolicy(input.newPassword, ident?.valueNorm);
+    // An account with a second factor cannot be taken over through its mailbox alone (ADR-0028): the
+    // authenticator or a recovery code is checked first, and a missing/wrong code leaves the link usable.
+    const enrolled = await this.prisma.mfaCredential.findUnique({ where: { userId: row.userId } });
+    if (enrolled?.confirmedAt) {
+      if (!input.mfaCode?.trim()) {
+        throw new AppError(
+          'MFA_REQUIRED',
+          'Tài khoản này bật xác thực hai lớp. Hãy nhập mã từ ứng dụng xác thực hoặc một mã khôi phục.',
+        );
+      }
+      await this.mfa.verifyEnrolled({
+        userId: row.userId,
+        code: input.mfaCode,
+        requestId: meta.requestId,
+      });
+    }
     const hash = await this.passwords.hash(input.newPassword);
     // One-use: claim atomically.
     const claimed = await this.prisma.passwordResetToken.updateMany({
