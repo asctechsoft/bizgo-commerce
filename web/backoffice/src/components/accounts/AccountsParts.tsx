@@ -148,6 +148,7 @@ export function StaffTable({
   selfId,
   onEdit,
   onReset,
+  onResetMfa,
   onLock,
   onUnlock,
 }: {
@@ -156,6 +157,7 @@ export function StaffTable({
   selfId: string;
   onEdit: (u: StaffUser) => void;
   onReset: (u: StaffUser) => void;
+  onResetMfa: (u: StaffUser) => void;
   onLock: (u: StaffUser) => void;
   onUnlock: (u: StaffUser) => void;
 }) {
@@ -188,6 +190,12 @@ export function StaffTable({
                 label: t('resetPassword'),
                 disabled: self || u.status !== 'ACTIVE',
                 onSelect: () => onReset(u),
+              },
+              {
+                key: 'resetMfa',
+                label: t('resetMfa'),
+                disabled: self || !u.mfaEnrolled,
+                onSelect: () => onResetMfa(u),
               },
               u.status === 'SUSPENDED'
                 ? { key: 'unlock', label: t('unlock'), onSelect: () => onUnlock(u) }
@@ -352,6 +360,7 @@ const ACTION_KEY: Record<string, string> = {
   'staff.locked': 'locked',
   'staff.unlocked': 'unlocked',
   'staff.password_reset': 'reset',
+  'staff.mfa_reset': 'resetMfa',
 };
 
 export function AuditPanel({ rows }: { rows: StaffUser[] }) {

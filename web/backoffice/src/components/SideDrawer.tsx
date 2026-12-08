@@ -5,8 +5,7 @@ import { IconClose } from '@/components/ProductBits';
 
 /**
  * Right-hand quick-view panel shared by Products and Orders. A modal dialog: Esc and the backdrop close
- * it, Tab is trapped inside, focus returns to the opener, background scroll is locked. The panel carries
- * `data-print-area` so "print" outputs only the panel (see globals.css).
+ * it, Tab is trapped inside, focus returns to the opener, background scroll is locked.
  */
 export function SideDrawer({
   title,
@@ -14,12 +13,18 @@ export function SideDrawer({
   onClose,
   children,
   footer,
+  lead,
+  widthClass = 'max-w-[480px]',
 }: {
   title: string;
   closeLabel: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** One line under the title, for panels that hold a form. */
+  lead?: string;
+  /** Tailwind max-width class of the panel. */
+  widthClass?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -70,14 +75,16 @@ export function SideDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sd-title"
-        data-print-area
         onKeyDown={onKeyDown}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-surface shadow-[-12px_0_40px_#10241826]"
+        className={`absolute inset-y-0 right-0 flex w-full ${widthClass} flex-col bg-surface shadow-[-12px_0_40px_#10241826]`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 id="sd-title" className="m-0 text-xl font-extrabold">
-            {title}
-          </h2>
+          <div className="min-w-0">
+            <h2 id="sd-title" className="m-0 text-xl font-extrabold">
+              {title}
+            </h2>
+            {lead ? <p className="m-0 mt-1 text-[13px] text-muted">{lead}</p> : null}
+          </div>
           <button
             ref={closeRef}
             type="button"
@@ -89,7 +96,7 @@ export function SideDrawer({
             <IconClose className="h-5 w-5" />
           </button>
         </header>
-        <div data-print-scroll className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {children}
         </div>
         {footer ? (

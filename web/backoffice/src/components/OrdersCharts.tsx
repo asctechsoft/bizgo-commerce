@@ -96,13 +96,14 @@ export function OrdersRatioPanel({ summary }: { summary: AdminOrdersSummary | nu
       id="orat-title"
       title={t('ratioTitle')}
       icon="M12 3a9 9 0 1 0 9 9h-9V3ZM15 3.5A9 9 0 0 1 20.5 9H15V3.5Z"
+      className="flex flex-col"
     >
       {!summary ? (
         <Skeleton className="h-[200px]" />
       ) : total === 0 ? (
         <NoData title={t('ratioEmpty')} hint={t('ratioEmptyHint')} />
       ) : (
-        <div className="grid items-center gap-x-5 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))]">
+        <div className="my-auto grid items-center gap-x-5 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))]">
           <svg
             viewBox="0 0 120 120"
             role="img"

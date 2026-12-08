@@ -20,8 +20,8 @@ export async function Footer() {
             <Image
               src="/brand/logo.png"
               alt={b('name')}
-              width={120}
-              height={60}
+              width={1000}
+              height={345}
               className="h-10 w-auto rounded bg-white px-2 py-1"
             />
             <p className="mb-0 mt-3 text-[11px] leading-[2.1] text-[#bbd6c3]">{t('about')}</p>

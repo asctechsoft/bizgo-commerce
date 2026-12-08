@@ -52,10 +52,10 @@ export async function Header() {
             <Image
               src="/brand/logo.png"
               alt={b('name')}
-              width={120}
-              height={60}
+              width={1000}
+              height={345}
               priority
-              className="h-10 w-auto sm:h-12"
+              className="h-11 w-auto sm:h-14"
             />
           </Link>
           <SearchBox />

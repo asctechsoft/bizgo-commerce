@@ -5,10 +5,11 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AdminOrderAction, AdminOrderDetail, Carrier, OrderStatus } from '@bizgo/contracts';
-import { Badge, Button, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
+import { Badge, Button, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
+import { InvoicePrint } from '@/components/InvoicePrint';
 import {
   IconBag,
   IconClockO,
@@ -26,6 +27,7 @@ import { newKey } from '@/lib/api';
 import { dateTimeText as dt, vndText as vnd } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 /** Thumb wants a media object; order lines only carry the primary image url. */
 const mediaOf = (i: { id: string; imageUrl: string | null }) =>
@@ -210,7 +212,8 @@ function Detail() {
       ) : !o ? (
         <Skeleton className="mt-4 h-64" />
       ) : (
-        <div data-print-area className="mt-2 text-[13px]">
+        <div className="mt-2 text-[13px]">
+          <InvoicePrint order={o} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="m-0 flex flex-wrap items-center gap-2 text-[28px] font-extrabold leading-tight max-sm:text-[22px]">
               <span className="break-all">{o.orderNumber}</span>
@@ -237,6 +240,12 @@ function Detail() {
                 />
                 {live ? t('live') : t('liveOff')}
               </span>
+              <Link
+                href={`/admin/orders/${o.id}/invoice`}
+                className="inline-flex min-h-tap items-center justify-center rounded-control border border-green bg-surface px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
+              >
+                {t('invoice.view')}
+              </Link>
               <Button variant="secondary" onClick={() => window.print()}>
                 <IconPrinter className="h-4 w-4" />
                 {t('print')}
@@ -504,7 +513,7 @@ function Detail() {
                       {carriers && carriers.length > 0 ? (
                         <Field id="carrierId" label={t('carrier')}>
                           {(f) => (
-                            <SelectInput {...f} name="carrierId" required defaultValue="">
+                            <Select {...f} name="carrierId" required defaultValue="">
                               <option value="" disabled>
                                 {t('carrierPick')}
                               </option>
@@ -513,7 +522,7 @@ function Detail() {
                                   {c.name}
                                 </option>
                               ))}
-                            </SelectInput>
+                            </Select>
                           )}
                         </Field>
                       ) : (
@@ -568,7 +577,7 @@ function Detail() {
                         <label htmlFor="cancel-reason" className="mb-1.5 block font-semibold">
                           {t('cancelReasonLabel')}
                         </label>
-                        <select
+                        <Select
                           id="cancel-reason"
                           value={cancelReason}
                           onChange={(e) => setCancelReason(e.target.value)}
@@ -584,7 +593,7 @@ function Detail() {
                               {t(`cancelReasons.${r}`)}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <Button
                         variant="secondary"

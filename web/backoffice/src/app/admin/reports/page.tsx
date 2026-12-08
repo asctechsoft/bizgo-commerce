@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { RevenueChannel, RevenueReport } from '@bizgo/contracts';
-import { Button, EmptyState, Field, SelectInput, Skeleton } from '@bizgo/ui-web';
+import { Button, EmptyState, Field, Skeleton } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
@@ -18,6 +18,7 @@ import {
   type PeriodKind,
 } from '@/lib/report-period';
 import { deltaPct, dmy, money } from '@/lib/revenue';
+import { Select } from '@/components/Select';
 
 const KINDS: PeriodKind[] = ['month', 'quarter', 'year'];
 const pct = new Intl.NumberFormat('vi-VN', { signDisplay: 'exceptZero', maximumFractionDigits: 1 });
@@ -191,7 +192,7 @@ function Reports() {
         <div className="w-[190px]">
           <Field id="rp-channel" label={t('channel')}>
             {(a) => (
-              <SelectInput
+              <Select
                 {...a}
                 value={channel}
                 onChange={(e) => setChannel(e.target.value as '' | RevenueChannel)}
@@ -199,7 +200,7 @@ function Reports() {
                 <option value="">{t('channel_all')}</option>
                 <option value="RETAIL">{t('channel_RETAIL')}</option>
                 <option value="WHOLESALE">{t('channel_WHOLESALE')}</option>
-              </SelectInput>
+              </Select>
             )}
           </Field>
         </div>

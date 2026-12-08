@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { Promotion, PromotionInput, PromotionState } from '@bizgo/contracts';
-import { Badge, Button, EmptyState, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
+import { Badge, Button, EmptyState, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { RowMenu, WideModal, type MenuAction } from '@/components/accounts/AccountsParts';
 import { AdminShell } from '@/components/AdminShell';
@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { dateTimeText } from '@/lib/format';
 import { money } from '@/lib/revenue';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 const STATES: PromotionState[] = ['LIVE', 'SCHEDULED', 'PAUSED', 'EXHAUSTED', 'ENDED'];
 const tone = (s: PromotionState) =>
@@ -378,14 +379,14 @@ function CreateModal({ onClose, onDone }: { onClose: () => void; onDone: () => P
           {text('pc-name', 'name', t('name'))}
           <Field id="pc-type" label={t('type')}>
             {(a) => (
-              <SelectInput
+              <Select
                 {...a}
                 value={f.type}
                 onChange={(e) => setF({ ...f, type: e.target.value as 'PERCENT' | 'FIXED' })}
               >
                 <option value="PERCENT">{t('type_PERCENT')}</option>
                 <option value="FIXED">{t('type_FIXED')}</option>
-              </SelectInput>
+              </Select>
             )}
           </Field>
           {text('pc-value', 'value', f.type === 'PERCENT' ? t('valuePercent') : t('valueAmount'), {

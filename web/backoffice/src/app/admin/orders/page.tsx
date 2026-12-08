@@ -35,6 +35,7 @@ import { errorKey } from '@/lib/api';
 import { dateTimeText, numText, vndText } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
 import { useLiveSearch } from '@/lib/use-live-search';
+import { Select } from '@/components/Select';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 const PAYMENTS = ['COD', 'BANK_TRANSFER', 'PAID', 'UNPAID'] as const;
@@ -299,7 +300,7 @@ function OrdersScreen() {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-1 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 items-stretch gap-4 min-[1200px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <OrdersRevenuePanel
           sales={sales}
           error={salesErr}
@@ -380,7 +381,7 @@ function OrdersScreen() {
           <label htmlFor="f-status" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('colStatus')}
           </label>
-          <select
+          <Select
             id="f-status"
             value={status}
             onChange={(e) => setParam({ status: e.target.value })}
@@ -392,13 +393,13 @@ function OrdersScreen() {
                 {t(`statusLabels.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="min-w-0">
           <label htmlFor="f-pay" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('colPayment')}
           </label>
-          <select
+          <Select
             id="f-pay"
             value={payment}
             onChange={(e) => setParam({ payment: e.target.value })}
@@ -410,7 +411,7 @@ function OrdersScreen() {
                 {t(`pay_${p}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="min-w-0 sm:col-span-2 min-[1280px]:col-span-1">
           <label htmlFor="f-search" className="mb-1 block text-[12px] font-semibold text-muted">
@@ -664,7 +665,8 @@ function OrdersScreen() {
                 </nav>
               ) : null}
               <label className="flex items-center gap-2 text-[13px] text-muted">
-                <select
+                <Select
+                  fit
                   value={limit}
                   onChange={(e) =>
                     setParam({ limit: e.target.value === '20' ? '' : e.target.value })
@@ -677,7 +679,7 @@ function OrdersScreen() {
                       {s}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {t('perPage')}
               </label>
             </div>

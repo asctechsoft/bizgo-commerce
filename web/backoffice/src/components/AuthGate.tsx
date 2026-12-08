@@ -27,6 +27,7 @@ import { backofficeApi, errorKey } from '@/lib/api';
 import { useNotify } from '@/lib/use-notify';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { PasswordInput } from './PasswordInput';
+import { ShellSkeleton } from './ShellSkeleton';
 
 type BackRealm = Exclude<Realm, 'CUSTOMER'>;
 
@@ -89,7 +90,11 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
 
   const t = useTranslations();
   if (loading) {
-    return <Loader variant="page" label={t('common.loading')} />;
+    return realm === 'ADMIN' ? (
+      <ShellSkeleton label={t('common.loading')} brandSub={t('nav.brandSub')} />
+    ) : (
+      <Loader variant="page" label={t('common.loading')} />
+    );
   }
   if (failure) {
     return (

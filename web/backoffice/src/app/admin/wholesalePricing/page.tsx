@@ -8,7 +8,7 @@ import type {
   WholesalePrice,
   WholesaleRuleState,
 } from '@bizgo/contracts';
-import { Badge, Button, EmptyState, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
+import { Badge, Button, EmptyState, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { RowMenu, WideModal } from '@/components/accounts/AccountsParts';
 import { AdminShell } from '@/components/AdminShell';
@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { dateTimeText } from '@/lib/format';
 import { money } from '@/lib/revenue';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 const STATES: WholesaleRuleState[] = ['LIVE', 'SCHEDULED', 'ENDED'];
 const tone = (s: WholesaleRuleState) =>
@@ -140,7 +141,7 @@ function Wholesale() {
         </Field>
         <Field id="ws-state" label={t('filterState')}>
           {(a) => (
-            <SelectInput
+            <Select
               {...a}
               value={state}
               onChange={(e) => setState(e.target.value as '' | WholesaleRuleState)}
@@ -151,7 +152,7 @@ function Wholesale() {
                   {t(`state_${s}`)}
                 </option>
               ))}
-            </SelectInput>
+            </Select>
           )}
         </Field>
       </div>
@@ -423,18 +424,14 @@ function CreateModal({ onClose, onDone }: { onClose: () => void; onDone: () => P
           {product ? (
             <Field id="ws-var" label={t('variant')} error={errs.variant}>
               {(a) => (
-                <SelectInput
-                  {...a}
-                  value={variantId}
-                  onChange={(e) => setVariantId(e.target.value)}
-                >
+                <Select {...a} value={variantId} onChange={(e) => setVariantId(e.target.value)}>
                   {variants.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.sku} · {v.packLabel}
                       {v.priceVnd != null ? ` · ${money(v.priceVnd)}` : ` · ${t('noRetail')}`}
                     </option>
                   ))}
-                </SelectInput>
+                </Select>
               )}
             </Field>
           ) : null}

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import type { AdminCategory, DashboardSales, DashboardTopProduct } from '@bizgo/contracts';
 import { Skeleton } from '@bizgo/ui-web';
 import { ActionError } from './ActionError';
+import { Select } from './Select';
 
 const vnd = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
@@ -241,7 +242,7 @@ export function SalesPanel({
           <label htmlFor="sales-range" className="sr-only">
             {t('rangeLabel')}
           </label>
-          <select
+          <Select
             id="sales-range"
             value={days}
             onChange={(e) => onDays(Number(e.target.value))}
@@ -252,7 +253,7 @@ export function SalesPanel({
                 {t('rangeOption', { days: d })}
               </option>
             ))}
-          </select>
+          </Select>
         </>
       }
     >

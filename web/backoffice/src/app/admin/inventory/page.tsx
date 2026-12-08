@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { InventoryRow } from '@bizgo/contracts';
-import { Button, EmptyState, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
+import { Button, EmptyState, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { newKey } from '@/lib/api';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 function Inventory() {
   const t = useTranslations('inventory');
@@ -163,7 +164,7 @@ function Inventory() {
           {formError ? <ActionError error={formError} /> : null}
           <Field id="a-wh" label={t('warehouse')}>
             {(a) => (
-              <SelectInput {...a} name="warehouseId" required defaultValue="">
+              <Select {...a} name="warehouseId" required defaultValue="">
                 <option value="" disabled>
                   —
                 </option>
@@ -172,7 +173,7 @@ function Inventory() {
                     {w.code} — {w.name}
                   </option>
                 ))}
-              </SelectInput>
+              </Select>
             )}
           </Field>
           <Field id="a-var" label={t('variantId')}>

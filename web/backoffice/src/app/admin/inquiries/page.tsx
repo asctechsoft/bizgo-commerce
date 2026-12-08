@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AdminInquiry, InquiriesSummary, InquiryKind, InquiryStatus } from '@bizgo/contracts';
-import { Badge, EmptyState, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
+import { Badge, EmptyState, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { WideModal } from '@/components/accounts/AccountsParts';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { dateTimeText } from '@/lib/format';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 const KINDS: InquiryKind[] = ['QUOTE', 'CONTACT', 'NEWSLETTER'];
 const STATUSES: InquiryStatus[] = ['NEW', 'IN_PROGRESS', 'DONE', 'SPAM'];
@@ -136,7 +137,7 @@ function Inbox() {
         </Field>
         <Field id="iq-kind" label={t('kind')}>
           {(a) => (
-            <SelectInput
+            <Select
               {...a}
               value={kind}
               onChange={(e) => reset(setKind)(e.target.value as InquiryKind | '')}
@@ -147,7 +148,7 @@ function Inbox() {
                   {t(`kinds.${k}`)}
                 </option>
               ))}
-            </SelectInput>
+            </Select>
           )}
         </Field>
         <Field id="iq-from" label={t('from')} error={dateBad ? t('dateOrder') : undefined}>

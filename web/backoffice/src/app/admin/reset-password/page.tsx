@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { checkPassword } from '@bizgo/contracts';
+import { ApiError, checkPassword } from '@bizgo/contracts';
 import { Button, Field, TextInput } from '@bizgo/ui-web';
 import { PasswordInput } from '@/components/PasswordInput';
 import { Shell } from '@/components/AuthGate';
@@ -20,6 +20,8 @@ export default function ResetPasswordPage() {
   const [fromLink, setFromLink] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // Shown once the server says this account has two-factor authentication.
+  const [needCode, setNeedCode] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -40,6 +42,8 @@ export default function ResetPasswordPage() {
     const problem = checkPassword(next, '');
     if (problem) errs.next = tp(problem);
     else if (again !== next) errs.again = tp('mismatch');
+    const mfaCode = String(f.get('mfaCode') ?? '').trim();
+    if (needCode && !mfaCode) errs.mfaCode = t('codeRequired');
     setErrors(errs);
     if (Object.keys(errs).length) {
       notify.invalid();
@@ -47,10 +51,17 @@ export default function ResetPasswordPage() {
     }
     setBusy(true);
     try {
-      await api.auth.resetPassword({ token: token.trim(), newPassword: next });
+      await api.auth.resetPassword({
+        token: token.trim(),
+        newPassword: next,
+        ...(mfaCode ? { mfaCode } : {}),
+      });
       setDone(true);
     } catch (e) {
-      notify.fail(e);
+      if (e instanceof ApiError && e.code === 'MFA_REQUIRED') {
+        setNeedCode(true);
+        setErrors({ mfaCode: t('codeRequired') });
+      } else notify.fail(e);
     } finally {
       setBusy(false);
     }
@@ -89,6 +100,19 @@ export default function ResetPasswordPage() {
         <Field id="reset-again" label={tp('again')} error={errors.again}>
           {(a) => <PasswordInput {...a} name="again" autoComplete="new-password" />}
         </Field>
+        {needCode ? (
+          <Field id="reset-mfa" label={t('code')} hint={t('codeHint')} error={errors.mfaCode}>
+            {(a) => (
+              <TextInput
+                {...a}
+                name="mfaCode"
+                autoComplete="one-time-code"
+                inputMode="text"
+                maxLength={32}
+              />
+            )}
+          </Field>
+        ) : null}
         <Button type="submit" loading={busy} className="w-full">
           {t('submit')}
         </Button>

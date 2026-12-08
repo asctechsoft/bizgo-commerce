@@ -29,6 +29,7 @@ import {
   type DateRange,
   type RangePreset,
 } from '@/lib/revenue';
+import { Select } from '@/components/Select';
 
 const PRESETS: RangePreset[] = ['7d', '30d', 'quarter'];
 const PAGE_SIZE = 5;
@@ -134,7 +135,7 @@ function RevenueView() {
         <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-line md:block" />
         <label className="relative">
           <span className="sr-only">{t('channel.label')}</span>
-          <select
+          <Select
             value={channel}
             onChange={(e) => setChannel(e.target.value as '' | RevenueChannel)}
             className="min-h-tap min-w-[200px] appearance-none rounded-control border border-line bg-surface py-2 pl-3 pr-9 text-[13px] font-semibold text-ink"
@@ -142,7 +143,7 @@ function RevenueView() {
             <option value="">{t('channel.all')}</option>
             <option value="RETAIL">{t('channel.RETAIL')}</option>
             <option value="WHOLESALE">{t('channel.WHOLESALE')}</option>
-          </select>
+          </Select>
           <Chevron />
         </label>
         <div className="ml-auto">

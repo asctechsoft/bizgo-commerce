@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AdminArticle, ArticleCategory, ArticleStatus } from '@bizgo/contracts';
-import { Badge, Button, EmptyState, Field, Loader, SelectInput, TextInput } from '@bizgo/ui-web';
+import { Badge, Button, EmptyState, Field, Loader, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 const CATEGORIES: ArticleCategory[] = ['RECIPE', 'INGREDIENT', 'BUSINESS', 'STORAGE', 'WHOLESALE'];
 const STATUSES: ArticleStatus[] = ['DRAFT', 'PUBLISHED', 'ARCHIVED'];
@@ -162,7 +163,7 @@ function Manager() {
       </div>
 
       {error && !selected ? <ActionError error={error} onRetry={() => void load()} /> : null}
-      {!list && !error ? <Loader variant="section" /> : null}
+      {!list && !error ? <Loader variant="section" className="min-h-[calc(100vh-24rem)]" /> : null}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div>
@@ -235,7 +236,7 @@ function Manager() {
             </Field>
             <Field id="a-cat" label={t('fCategory')}>
               {(a) => (
-                <SelectInput
+                <Select
                   {...a}
                   value={draft.category}
                   onChange={(e) => set('category', e.target.value as ArticleCategory)}
@@ -245,7 +246,7 @@ function Manager() {
                       {t(`categories.${c}`)}
                     </option>
                   ))}
-                </SelectInput>
+                </Select>
               )}
             </Field>
             <Field id="a-excerpt" label={t('fExcerpt')}>

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useBackoffice } from './AuthGate';
-import { THEME_KEY, parseTheme, resolveTheme, type ThemeChoice } from '@/lib/theme';
+import { useTheme } from '@/lib/use-theme';
 
 /** Up to two initials: first letter of the first and the last word of the display name. */
 function initialsOf(name: string): string {
@@ -25,26 +25,7 @@ export function AvatarMenu() {
   const pathname = usePathname();
   const { session, logout } = useBackoffice();
   const [open, setOpen] = useState(false);
-  const [theme, setTheme] = useState<ThemeChoice>('system');
-  useEffect(() => setTheme(parseTheme(localStorage.getItem(THEME_KEY))), []);
-  // 'system' follows the OS live
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () =>
-      document.documentElement.classList.toggle('dark', resolveTheme(theme, mq.matches) === 'dark');
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [theme]);
-  function pickTheme(c: ThemeChoice) {
-    setTheme(c);
-    try {
-      if (c === 'system') localStorage.removeItem(THEME_KEY);
-      else localStorage.setItem(THEME_KEY, c);
-    } catch {
-      /* private mode: applies for this visit only */
-    }
-  }
+  const [theme, pickTheme] = useTheme();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -85,9 +66,23 @@ export function AvatarMenu() {
         aria-label={t('nav.userMenu')}
         title={name}
         onClick={() => setOpen((v) => !v)}
-        className="grid h-10 w-10 place-items-center rounded-full border-2 border-white bg-green text-[14px] font-extrabold text-white shadow-card ring-1 ring-line transition hover:bg-green-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-green-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        {initialsOf(name)}
+        <span className="grid h-11 w-11 place-items-center rounded-full bg-green text-[15px] font-extrabold text-white">
+          {initialsOf(name)}
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className={`h-4 w-4 text-ink transition ${open ? 'rotate-180' : ''}`}
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
 
       {open ? (

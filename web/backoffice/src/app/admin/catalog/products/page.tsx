@@ -23,6 +23,7 @@ import { useBackoffice } from '@/components/AuthGate';
 import { dateTimeText, numText, priceRangeText } from '@/lib/format';
 import { errorKey } from '@/lib/api';
 import { useLiveSearch } from '@/lib/use-live-search';
+import { Select } from '@/components/Select';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 const STATUSES = ['DRAFT', 'UNDER_REVIEW', 'ACTIVE', 'PAUSED', 'ARCHIVED'] as const;
@@ -236,7 +237,7 @@ function ProductsScreen() {
         }}
       >
         <div className="sm:col-span-2 min-[1280px]:col-span-1">
-          <label htmlFor="f-search" className="sr-only">
+          <label htmlFor="f-search" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('search')}
           </label>
           <div className="relative">
@@ -256,25 +257,26 @@ function ProductsScreen() {
           <label htmlFor="f-cat" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('category')}
           </label>
-          <select
+          <Select
             id="f-cat"
+            icon="tag"
             value={category}
             onChange={(e) => setParam({ category: e.target.value })}
             className={control}
           >
             <option value="">{t('allCategories')}</option>
             {cats.map((c) => (
-              <option key={c.id} value={c.slug}>
-                {c.displayName} ({c.productCount})
+              <option key={c.id} value={c.slug} data-count={`(${c.productCount})`}>
+                {c.displayName}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <label htmlFor="f-status" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('status')}
           </label>
-          <select
+          <Select
             id="f-status"
             value={status}
             onChange={(e) => setParam({ status: e.target.value })}
@@ -286,13 +288,13 @@ function ProductsScreen() {
                 {te(`status.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div>
           <label htmlFor="f-sort" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('sort')}
           </label>
-          <select
+          <Select
             id="f-sort"
             value={sort}
             onChange={(e) =>
@@ -305,7 +307,7 @@ function ProductsScreen() {
                 {t(SORT_KEY[s])}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="flex items-end">
           <Button type="submit" className="w-full">
@@ -491,7 +493,8 @@ function ProductsScreen() {
             <div className="mt-4 flex flex-col items-center gap-3 min-[1200px]:flex-row min-[1200px]:justify-between">
               <label className="flex items-center gap-2 text-[13px] text-muted">
                 {t('pageSize')}
-                <select
+                <Select
+                  fit
                   value={limit}
                   onChange={(e) =>
                     setParam({ limit: e.target.value === '20' ? '' : e.target.value })
@@ -503,7 +506,7 @@ function ProductsScreen() {
                       {n}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {t('perPage')}
               </label>
               {pages > 1 ? (

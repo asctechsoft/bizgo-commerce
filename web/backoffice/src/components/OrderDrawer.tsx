@@ -15,9 +15,11 @@ import {
   OrderStatusPill,
   PaymentPill,
 } from '@/components/OrderBits';
+import { InvoicePrint } from '@/components/InvoicePrint';
 import { Thumb } from '@/components/ProductBits';
 import { SideDrawer } from '@/components/SideDrawer';
 import { dateTimeText, vndText } from '@/lib/format';
+import { useLive } from '@/lib/use-live';
 
 function Block({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
@@ -47,6 +49,8 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
     setO(null);
     load();
   }, [load]);
+  // staff changed this order (or a customer cancelled): refetch without blanking the panel
+  useLive(() => api.admin.orders.get(orderId).then(setO, () => undefined));
 
   async function copy(code: string) {
     try {
@@ -97,6 +101,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
         </div>
       ) : (
         <>
+          <InvoicePrint order={o} />
           <div className="flex items-start gap-3 pb-4">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-green-mint text-green">
               <IconBag className="h-7 w-7" />

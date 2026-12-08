@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Field, SelectInput, TextInput } from '@bizgo/ui-web';
+import { Field, TextInput } from '@bizgo/ui-web';
 import {
   CUSTOM,
   PACK_UNITS,
@@ -12,6 +12,7 @@ import {
   type PackValue,
   type StorageClassValue,
 } from '@/lib/packaging';
+import { Select } from './Select';
 
 /**
  * Choose-don't-type fields for one packaging type: unit, size, storage class from pick-lists, with the
@@ -39,7 +40,7 @@ export function PackagingFields({
       <div className="grid gap-x-3 sm:grid-cols-3">
         <Field id={`${idPrefix}-unit`} label={t('unit')}>
           {(a) => (
-            <SelectInput
+            <Select
               {...a}
               value={value.unit}
               onChange={(e) => set({ unit: e.target.value })}
@@ -54,17 +55,13 @@ export function PackagingFields({
                 </option>
               ))}
               <option value={CUSTOM}>{t('other')}</option>
-            </SelectInput>
+            </Select>
           )}
         </Field>
 
         <Field id={`${idPrefix}-amount`} label={t('amount')}>
           {(a) => (
-            <SelectInput
-              {...a}
-              value={value.amount}
-              onChange={(e) => set({ amount: e.target.value })}
-            >
+            <Select {...a} value={value.amount} onChange={(e) => set({ amount: e.target.value })}>
               <option value="">{t('noAmount')}</option>
               <optgroup label={t('weights')}>
                 {WEIGHT_OPTIONS.map((o, i) => (
@@ -81,13 +78,13 @@ export function PackagingFields({
                 ))}
               </optgroup>
               <option value="custom">{t('otherWeight')}</option>
-            </SelectInput>
+            </Select>
           )}
         </Field>
 
         <Field id={`${idPrefix}-storage`} label={t('storage')}>
           {(a) => (
-            <SelectInput
+            <Select
               {...a}
               value={value.storageClass}
               onChange={(e) => set({ storageClass: e.target.value as '' | StorageClassValue })}
@@ -98,7 +95,7 @@ export function PackagingFields({
                   {t(`storageClasses.${s}`)}
                 </option>
               ))}
-            </SelectInput>
+            </Select>
           )}
         </Field>
       </div>

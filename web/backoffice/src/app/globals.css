@@ -14,9 +14,30 @@
   }
 }
 
-/* A page-title row with actions on its right keeps clear of the avatar menu in the top-right corner. */
-.admin-head {
-  padding-right: 3.25rem;
+/* Page and panel scrollbars follow the brand: a green thumb on the page colour (dark theme via the tokens). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--c-green) / 0.5) transparent;
+}
+html {
+  scrollbar-color: rgb(var(--c-green) / 0.55) rgb(var(--c-page));
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgb(var(--c-page));
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-green) / 0.5);
+    border-radius: 999px;
+    border: 2px solid rgb(var(--c-page));
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--c-green) / 0.8);
+  }
 }
 
 /* Slim, rounded scrollbar for the dark sidebar: faint at rest, clearer on hover. */
@@ -47,32 +68,38 @@
   }
 }
 
-/* Printing a quick-view panel or a detail page: only the marked area is output. */
+/* Printing: <InvoicePrint> renders [data-invoice-root] under <body>; screen hides it, print shows only it. */
+[data-invoice-root] {
+  display: none;
+}
+@page {
+  size: A4;
+  margin: 8mm;
+}
 @media print {
-  /* only when a print area exists: any other page prints normally */
-  body:has([data-print-area]) * {
-    visibility: hidden;
+  body:has([data-invoice-root]) > *:not([data-invoice-root]) {
+    display: none !important;
   }
-  [data-print-area],
-  [data-print-area] * {
-    visibility: visible;
-  }
-  [data-print-area] {
-    position: absolute !important;
-    inset: 0 auto auto 0 !important;
-    width: 100% !important;
-    max-width: none !important;
-    height: auto !important;
-    box-shadow: none !important;
-  }
-  [data-print-scroll] {
-    overflow: visible !important;
+  [data-invoice-root] {
+    /* one-page invoices sit in the vertical middle of the sheet; longer ones simply flow */
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 272mm;
+    font-family: Arial, 'Helvetica Neue', sans-serif;
   }
   [data-no-print] {
     display: none !important;
   }
+  html,
   body {
     background: #fff !important;
+    color: #000 !important;
+    /* a drawer's scroll lock must not clip or paginate the invoice */
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    position: static !important;
   }
 }
 

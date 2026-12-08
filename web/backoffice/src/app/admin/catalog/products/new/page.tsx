@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AdminCategory } from '@bizgo/contracts';
-import { Button, Field, SelectInput, Skeleton, TextInput } from '@bizgo/ui-web';
+import { Button, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { PackagingFields } from '@/components/PackagingFields';
 import { emptyPack, packError, toVariantFields, updatePack, type PackValue } from '@/lib/packaging';
 import { useNotify } from '@/lib/use-notify';
+import { Select } from '@/components/Select';
 
 interface PackRow {
   key: number;
@@ -132,7 +133,7 @@ function NewProduct() {
             </Field>
             <Field id="np-cat" label={t('category')} hint={t('categoryHint')}>
               {(a) => (
-                <SelectInput {...a} name="categoryId" required defaultValue="">
+                <Select {...a} name="categoryId" required defaultValue="">
                   <option value="" disabled>
                     {t('pickCategory')}
                   </option>
@@ -141,7 +142,7 @@ function NewProduct() {
                       {c.displayName}
                     </option>
                   ))}
-                </SelectInput>
+                </Select>
               )}
             </Field>
             <p className="mt-0 text-[12px] text-muted">

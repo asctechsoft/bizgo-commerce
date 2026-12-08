@@ -1,5 +1,6 @@
 {
   "brand": {
+    "name": "BizGo",
     "admin": "BizGo — Quản trị",
     "factory": "BizGo — Cổng xưởng"
   },
@@ -54,10 +55,10 @@
     "comingSoon": "Sắp có",
     "pendingBadge": "{n} đơn chờ xác nhận",
     "group_overview": "Tổng quan",
-    "group_sales": "Bán hàng online",
+    "group_sales": "Bán hàng & giao nhận",
     "group_customers": "Khách hàng & B2B",
     "group_finance": "Tài chính & báo cáo",
-    "group_system": "Nội dung & hệ thống",
+    "group_system": "Hệ thống",
     "dashboard": "Dashboard",
     "products": "Sản phẩm & SKU",
     "categories": "Nhóm hàng",
@@ -80,7 +81,19 @@
     "theme_light": "Sáng",
     "theme_dark": "Tối",
     "theme_system": "Theo máy",
-    "promotions": "Khuyến mại"
+    "promotions": "Khuyến mại",
+    "brandSub": "Quản trị viên",
+    "toggleMenu": "Thu gọn hoặc mở rộng menu",
+    "search": "Tìm kiếm",
+    "searchPlaceholder": "Tìm sản phẩm, đơn hàng, khách hàng…",
+    "searchIn_products": "Tìm “{q}” trong sản phẩm",
+    "searchIn_orders": "Tìm “{q}” trong đơn hàng",
+    "searchIn_customers": "Tìm “{q}” trong khách hàng",
+    "notifications": "Thông báo",
+    "noNotifications": "Chưa có thông báo mới.",
+    "help": "Trợ giúp",
+    "helpText": "Chưa có tài liệu hướng dẫn trong hệ thống. Khi cần hỗ trợ, hãy liên hệ người quản trị.",
+    "group_catalog": "Sản phẩm & giá"
   },
   "dashboard": {
     "title": "Tổng quan",
@@ -514,6 +527,29 @@
     "grandTotal": "Tổng thanh toán",
     "process": "Xử lý đơn hàng",
     "print": "In đơn",
+    "invoice": {
+      "title": "Hóa đơn bán hàng",
+      "date": "Ngày đặt: {time}",
+      "test": "(Đơn thử nghiệm)",
+      "receiver": "Người nhận",
+      "paymentShipping": "Thanh toán & giao hàng",
+      "method": "Hình thức",
+      "status": "Trạng thái",
+      "carrier": "Vận chuyển",
+      "no": "STT",
+      "codDue": "Số tiền cần thu khi nhận hàng",
+      "signReceiver": "Người nhận hàng",
+      "signIssuer": "Người lập phiếu",
+      "signHint": "(Ký, ghi rõ họ tên)",
+      "thanks": "Cảm ơn quý khách đã mua hàng.",
+      "notTaxInvoice": "Phiếu in từ hệ thống bán hàng, không thay thế hóa đơn GTGT/hóa đơn điện tử.",
+      "tracking": "Mã vận đơn",
+      "codPending": "Chưa thanh toán (COD)",
+      "view": "Xem hóa đơn",
+      "viewTitle": "Xem hóa đơn",
+      "back": "Quay lại đơn hàng",
+      "printBtn": "In hóa đơn"
+    },
     "detailTitle": "Chi tiết đơn hàng",
     "unitPrice": "Đơn giá",
     "qty": "SL",
@@ -775,7 +811,9 @@
     "wholesaleGranted": "Đã đánh dấu khách sỉ.",
     "wholesaleRevoked": "Đã chuyển về khách lẻ.",
     "promotionCreated": "Đã tạo mã khuyến mại.",
-    "promotionUpdated": "Đã cập nhật khuyến mại."
+    "promotionUpdated": "Đã cập nhật khuyến mại.",
+    "staffMfaReset": "Đã đặt lại xác thực hai lớp. Người đó sẽ cài lại ở lần đăng nhập sau.",
+    "settingsSaved": "Đã lưu thông tin cửa hàng."
   },
   "password": {
     "forcedTitle": "Đặt mật khẩu mới",
@@ -819,7 +857,10 @@
     "submit": "Đặt lại mật khẩu",
     "doneTitle": "Đã đặt lại mật khẩu",
     "doneText": "Bạn có thể đăng nhập bằng mật khẩu mới. Các thiết bị cũ đã bị đăng xuất.",
-    "goLogin": "Đến trang đăng nhập"
+    "goLogin": "Đến trang đăng nhập",
+    "code": "Mã xác thực hoặc mã khôi phục",
+    "codeHint": "Tài khoản này bật xác thực hai lớp: nhập mã 6 số từ ứng dụng xác thực, hoặc một mã khôi phục dạng XXXXX-XXXXX.",
+    "codeRequired": "Nhập mã xác thực hoặc mã khôi phục để đổi mật khẩu."
   },
   "accounts": {
     "title": "Tài khoản & Phân quyền",
@@ -925,6 +966,7 @@
     "modalCreateLead": "Mỗi người một tài khoản riêng. Vai trò quyết định họ thấy và làm được gì; hệ thống kiểm tra lại ở máy chủ.",
     "modalEditLead": "Đổi tên hoặc vai trò. Email đăng nhập không đổi được.",
     "previewTitle": "Quyền của vai trò này",
+    "permCount": "{n} quyền",
     "previewEmpty": "Chọn vai trò để xem quyền.",
     "loginVia": "Đăng nhập tại: {where}",
     "whereAdmin": "trang quản trị",
@@ -949,7 +991,8 @@
       "updated": "Sửa tài khoản",
       "locked": "Khóa tài khoản",
       "unlocked": "Mở khóa tài khoản",
-      "reset": "Cấp lại mật khẩu tạm"
+      "reset": "Cấp lại mật khẩu tạm",
+      "resetMfa": "Đặt lại xác thực hai lớp"
     },
     "permGroup": {
       "catalog": "Sản phẩm & nội dung",
@@ -1001,7 +1044,11 @@
       "audit:read": "Xem nhật ký",
       "report:read": "Xem báo cáo",
       "settings:write": "Sửa cài đặt"
-    }
+    },
+    "resetMfa": "Đặt lại xác thực hai lớp",
+    "resetMfaTitle": "Đặt lại xác thực hai lớp?",
+    "resetMfaText": "Ứng dụng xác thực và các mã khôi phục cũ của {name} mất hiệu lực, {name} bị đăng xuất khỏi mọi thiết bị. Mật khẩu giữ nguyên; lần đăng nhập sau {name} phải cài lại xác thực và lưu mã khôi phục mới. Chỉ làm khi người đó đã mất cả điện thoại lẫn mã khôi phục.",
+    "resetMfaConfirm": "Đặt lại xác thực"
   },
   "categories": {
     "title": "Nhóm hàng",
@@ -1486,5 +1533,77 @@
     "to": "Kết thúc",
     "toHint": "Hết ngày này. Để trống = không giới hạn.",
     "periodInvalid": "Ngày kết thúc phải sau ngày bắt đầu."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "lead": "Quản lý thông tin cửa hàng, giao diện và các tùy chọn hoạt động.",
+    "menuLabel": "Nhóm cài đặt",
+    "soon": "Sắp có",
+    "section": {
+      "store": {
+        "title": "Thông tin cửa hàng",
+        "desc": "Tên, mô tả và liên hệ"
+      },
+      "system": {
+        "title": "Tùy chọn hệ thống",
+        "desc": "Ngôn ngữ, múi giờ, đơn vị"
+      },
+      "notifications": {
+        "title": "Thông báo",
+        "desc": "Cấu hình nhận thông báo"
+      },
+      "shipping": {
+        "title": "Giao hàng & Vận chuyển",
+        "desc": "Đối tác, phí và khu vực"
+      },
+      "payments": {
+        "title": "Thanh toán",
+        "desc": "Phương thức thanh toán, COD"
+      },
+      "accounts": {
+        "title": "Tài khoản & Phân quyền",
+        "desc": "Quản lý người dùng và quyền"
+      },
+      "appearance": {
+        "title": "Giao diện",
+        "desc": "Chế độ sáng, tối hoặc theo máy"
+      },
+      "security": {
+        "title": "Bảo mật",
+        "desc": "Đổi mật khẩu, xác thực 2 bước"
+      },
+      "backup": {
+        "title": "Sao lưu & Khôi phục",
+        "desc": "Sao lưu dữ liệu, khôi phục"
+      },
+      "about": {
+        "title": "Giới thiệu",
+        "desc": "Phiên bản, điều khoản, hỗ trợ"
+      }
+    },
+    "store": {
+      "lead": "Thông tin cơ bản do chủ cửa hàng tự nhập. Hệ thống không điền sẵn dữ liệu liên hệ.",
+      "name": "Tên cửa hàng",
+      "shortName": "Tên viết tắt",
+      "description": "Mô tả cửa hàng",
+      "phone": "Số điện thoại",
+      "email": "Email",
+      "address": "Địa chỉ",
+      "website": "Website",
+      "cancel": "Hủy",
+      "save": "Lưu thay đổi",
+      "notShown": "Thông tin này được lưu lại nhưng chưa hiển thị trên trang bán hàng.",
+      "logoNote": "Logo và màu thương hiệu chưa chỉnh được ở đây.",
+      "err": {
+        "name": "Tên cửa hàng cần từ 2 đến 100 ký tự.",
+        "email": "Email chưa đúng định dạng.",
+        "phone": "Số điện thoại chưa đúng (chỉ gồm số, dấu cách và + ( ) - .).",
+        "website": "Website cần bắt đầu bằng http:// hoặc https://."
+      }
+    },
+    "appearance": {
+      "title": "Giao diện",
+      "lead": "Chọn giao diện sáng, tối hoặc theo máy. Lựa chọn chỉ áp dụng cho trình duyệt này."
+    }
   }
 }

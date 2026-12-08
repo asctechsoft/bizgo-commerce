@@ -22,6 +22,7 @@ import { errorKey } from '@/lib/api';
 import { dateTimeText, numText, vndText } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
 import { useLiveSearch } from '@/lib/use-live-search';
+import { Select } from '@/components/Select';
 
 const PAGE_SIZES = [10, 20, 50] as const;
 const TABS: CustomerTab[] = ['all', 'purchased', 'not_purchased', 'new', 'established'];
@@ -374,7 +375,7 @@ function CustomersScreen() {
           <label htmlFor="f-type" className="mb-1 block text-[12px] font-semibold text-muted">
             {t('colType')}
           </label>
-          <select
+          <Select
             id="f-type"
             value={type}
             onChange={(e) => setParam({ type: e.target.value })}
@@ -386,7 +387,7 @@ function CustomersScreen() {
                 {x === 'WHOLESALE' ? t('typeWholesale') : t('typeRetail')}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="flex items-end gap-2">
           <Button type="submit" className="flex-1">
@@ -613,7 +614,8 @@ function CustomersScreen() {
                 </nav>
               ) : null}
               <label className="flex items-center gap-2 text-[13px] text-muted">
-                <select
+                <Select
+                  fit
                   value={limit}
                   onChange={(e) =>
                     setParam({ limit: e.target.value === '20' ? '' : e.target.value })
@@ -626,7 +628,7 @@ function CustomersScreen() {
                       {s}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {t('perPage')}
               </label>
             </div>

@@ -19,6 +19,7 @@ export function backofficeApi(realm: Exclude<Realm, 'CUSTOMER'>) {
     credentials: 'include',
     cache: 'no-store',
     realm,
+    autoRefresh: true,
     getCsrfToken: () => readCookie(CSRF_COOKIE[realm]),
   });
 }
