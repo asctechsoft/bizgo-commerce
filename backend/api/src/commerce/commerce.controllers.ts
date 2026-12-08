@@ -30,6 +30,7 @@ import {
 import { CarriersService } from './carriers.service';
 import { CartService } from './cart.service';
 import { DashboardService } from './dashboard.service';
+import { RevenueService } from './revenue.service';
 import {
   AdjustmentDto,
   CancelOrderDto,
@@ -40,12 +41,17 @@ import {
   CartPatchDto,
   CostCreateDto,
   DashboardQueryDto,
+  RevenueReportQueryDto,
   CreateOrderDto,
   InventoryQueryDto,
   OrderActionDto,
   AdminOrdersQueryDto,
   OrdersQueryDto,
   PriceCreateDto,
+  PromotionCreateDto,
+  PromotionsQueryDto,
+  WholesalePriceCreateDto,
+  WholesalePricesQueryDto,
   QuoteRequestDto,
   ShipOrderDto,
   ShippingFeeDto,
@@ -61,8 +67,10 @@ import { IdempotencyService } from '../infra/idempotency.service';
 import { OrderEventsService } from './order-events.service';
 import { OrdersService, type AdminOrderAction } from './orders.service';
 import { SupportService } from './support.service';
+import { PromotionsService } from './promotions.service';
 import { QuoteService } from './quote.service';
 import { VariantsAdminService } from './variants-admin.service';
+import { WholesalePricesService } from './wholesale-prices.service';
 import { canonicalHash } from '../common/crypto';
 
 type Meta = { ip: string | null; ua: string | null; requestId: string };
@@ -127,7 +135,11 @@ export class CheckoutController {
   @Post('checkout/quote')
   @HttpCode(200)
   quote(@CurrentAuth() a: AuthContext, @Body() dto: QuoteRequestDto) {
-    return this.quotes.create(a.userId, { items: dto.items, addressId: dto.addressId ?? null });
+    return this.quotes.create(a.userId, {
+      items: dto.items,
+      addressId: dto.addressId ?? null,
+      promoCode: dto.promoCode ?? null,
+    });
   }
 
   @Post('orders')
@@ -280,6 +292,9 @@ export class AdminCommerceController {
     private readonly support: SupportService,
     private readonly live: OrderEventsService,
     private readonly dashboard: DashboardService,
+    private readonly revenue: RevenueService,
+    private readonly wholesale: WholesalePricesService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   @Get('dashboard/sales')
@@ -292,6 +307,20 @@ export class AdminCommerceController {
   @RequirePermissions('order:read:all')
   dashboardTopProducts(@Query() q: DashboardQueryDto) {
     return this.dashboard.topProducts(q.days ?? 30, q.limit ?? 5);
+  }
+
+  @Get('revenue/report')
+  @RequirePermissions('order:read:all')
+  @ApiOperation({
+    summary: 'Revenue and profit report (profit/cost fields need margin:read, otherwise null)',
+  })
+  revenueReport(@CurrentAuth() a: AuthContext, @Query() q: RevenueReportQueryDto) {
+    return this.revenue.report({
+      ...(q.from ? { from: q.from } : {}),
+      ...(q.to ? { to: q.to } : {}),
+      ...(q.channel ? { channel: q.channel } : {}),
+      withMargin: a.permissions.has('margin:read'),
+    });
   }
 
   @Get('carriers')
@@ -362,6 +391,71 @@ export class AdminCommerceController {
   @RequireFreshMfa(300)
   setPrice(@CurrentAuth() a: AuthContext, @Body() dto: PriceCreateDto, @RequestMeta() m: Meta) {
     return this.variants.setPrice(a.userId, dto, m.requestId);
+  }
+
+  @Get('promotions')
+  @RequirePermissions('discount:approve')
+  @ApiOperation({ summary: 'Discount codes with state and usage (nothing is seeded)' })
+  listPromotions(@Query() q: PromotionsQueryDto) {
+    return this.promotions.list({ q: q.q, state: q.state, limit: q.limit ?? 100 });
+  }
+
+  @Post('promotions')
+  @RequirePermissions('price:write')
+  @RequireFreshMfa(300)
+  createPromotion(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: PromotionCreateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.promotions.create(a.userId, dto, m.requestId);
+  }
+
+  @Post('promotions/:id/:action')
+  @HttpCode(200)
+  @RequirePermissions('price:write')
+  @RequireFreshMfa(300)
+  promotionAction(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('action') action: string,
+    @RequestMeta() m: Meta,
+  ) {
+    if (action !== 'pause' && action !== 'resume' && action !== 'end') {
+      throw new AppError('NOT_FOUND', 'Không có thao tác này.');
+    }
+    return this.promotions.transition(a.userId, id, action, m.requestId);
+  }
+
+  @Get('wholesale-prices')
+  @RequirePermissions('price:read:tier')
+  @ApiOperation({
+    summary: 'Wholesale price tiers (management view; checkout still prices as retail)',
+  })
+  listWholesalePrices(@Query() q: WholesalePricesQueryDto) {
+    return this.wholesale.list({ q: q.q, state: q.state, limit: q.limit ?? 100 });
+  }
+
+  @Post('wholesale-prices')
+  @RequirePermissions('price:write')
+  @RequireFreshMfa(300)
+  setWholesalePrice(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: WholesalePriceCreateDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.wholesale.set(a.userId, dto, m.requestId);
+  }
+
+  @Post('wholesale-prices/:id/end')
+  @RequirePermissions('price:write')
+  @RequireFreshMfa(300)
+  endWholesalePrice(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.wholesale.end(a.userId, id, m.requestId);
   }
 
   @Post('costs')

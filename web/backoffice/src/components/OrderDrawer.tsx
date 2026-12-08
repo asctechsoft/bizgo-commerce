@@ -71,7 +71,7 @@ export function OrderDrawer({ orderId, onClose }: { orderId: string; onClose: ()
           <div className="grid gap-3 sm:grid-cols-2">
             <Link
               href={`/admin/orders/${o.id}`}
-              className="inline-flex min-h-tap items-center justify-center gap-2 rounded-control border border-green bg-white px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
+              className="inline-flex min-h-tap items-center justify-center gap-2 rounded-control border border-green bg-surface px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
             >
               {t('process')}
             </Link>

@@ -1,6 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { IdentityType, SessionRealm } from '@bizgo/db';
-import { AppError, MFA_REQUIRED_ROLES, ROLE_CODES, ROLE_REALM, type RoleCode } from '@bizgo/shared';
+import {
+  AppError,
+  MFA_REQUIRED_ROLES,
+  PERMISSIONS,
+  ROLE_CODES,
+  ROLE_REALM,
+  type Permission,
+  type RoleCode,
+} from '@bizgo/shared';
 import { Clock } from '../common/clock';
 import { bytes, randomToken, sha256 } from '../common/crypto';
 import { APP_CONFIG, type AppConfig } from '../config/env';
@@ -32,6 +40,12 @@ export interface SessionSummary {
     mustChangePassword: boolean;
   };
   mfa: { required: boolean; enrolled: boolean; verified: boolean };
+}
+
+/** The session summary the SPA gate loads: adds what the person may use (UX only; the API enforces). */
+export interface SessionView extends SessionSummary {
+  /** Permission codes granted by the person's roles in the database (the runtime source of truth). */
+  permissions: Permission[];
 }
 
 export interface LoginResult extends SessionSummary {
@@ -575,11 +589,23 @@ export class AuthService {
     return { tokens, ...summary };
   }
 
-  async summary(userId: string, realm: SessionRealm, sessionId?: string): Promise<SessionSummary> {
+  async summary(userId: string, realm: SessionRealm, sessionId?: string): Promise<SessionView> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { roles: { include: { role: true } } },
+      include: {
+        roles: {
+          include: { role: { include: { permissions: { include: { permission: true } } } } },
+        },
+      },
     });
+    const known = new Set<string>(PERMISSIONS);
+    const permissions = [
+      ...new Set(
+        user.roles.flatMap((r) =>
+          r.role.permissions.map((p) => p.permission.code).filter((c) => known.has(c)),
+        ),
+      ),
+    ].sort() as Permission[];
     const roles = user.roles
       .map((r) => r.role.code)
       .filter((c): c is RoleCode => (ROLE_CODES as readonly string[]).includes(c));
@@ -594,6 +620,7 @@ export class AuthService {
         realm,
         mustChangePassword: user.mustChangePassword,
       },
+      permissions,
       mfa: {
         required: roles.some((r) => MFA_REQUIRED_ROLES.includes(r)) && realm !== 'CUSTOMER',
         enrolled: (await this.mfa.status(userId)).enrolled,

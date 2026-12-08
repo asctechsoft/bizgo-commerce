@@ -138,7 +138,7 @@ export function ProductDrawer({
         aria-modal="true"
         aria-labelledby="pd-title"
         onKeyDown={onKeyDown}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-white shadow-[-12px_0_40px_#10241826]"
+        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-surface shadow-[-12px_0_40px_#10241826]"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 id="pd-title" className="m-0 text-xl font-extrabold">
@@ -316,7 +316,7 @@ export function ProductDrawer({
             {canEditCatalog(session) ? (
               <Link
                 href={`/admin/catalog/products/${p.id}/edit`}
-                className="inline-flex min-h-tap items-center justify-center gap-2 rounded-control border border-green bg-white px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
+                className="inline-flex min-h-tap items-center justify-center gap-2 rounded-control border border-green bg-surface px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
               >
                 <IconPencil className="h-4 w-4" />
                 {t('edit')}

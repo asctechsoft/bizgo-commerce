@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ApiError, NetworkError, type Address, type CheckoutQuote } from '@bizgo/contracts';
-import { Button, EmptyState, Loader } from '@bizgo/ui-web';
+import { Button, EmptyState, Field, Loader, TextInput } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
 import { formatVnd, newIdempotencyKey } from '@/lib/format';
 import { useLoad } from '@/lib/use-load';
@@ -26,6 +26,9 @@ export function CheckoutView() {
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<unknown>(null);
   const [stale, setStale] = useState(false);
+  const [promoInput, setPromoInput] = useState('');
+  // the code the customer applied; the server decides whether it is valid and how much it takes off
+  const [promo, setPromo] = useState<string | null>(null);
   // One key per user attempt: reused on network retry, regenerated once the quote changes or a definitive answer arrives.
   const idemKey = useRef<string | null>(null);
 
@@ -34,11 +37,13 @@ export function CheckoutView() {
     setAddressId((addresses.data.find((a) => a.isDefault) ?? addresses.data[0])!.id);
   }, [addresses.data, addressId]);
 
-  const refreshQuote = useCallback(async (id: string) => {
+  const refreshQuote = useCallback(async (id: string, code: string | null) => {
     setQuoting(true);
     setQuoteError(null);
     try {
-      setQuote(await browserApi().checkout.quote({ addressId: id }));
+      setQuote(
+        await browserApi().checkout.quote({ addressId: id, ...(code ? { promoCode: code } : {}) }),
+      );
       idemKey.current = null;
     } catch (e) {
       setQuote(null);
@@ -49,8 +54,8 @@ export function CheckoutView() {
   }, []);
 
   useEffect(() => {
-    if (addressId) void refreshQuote(addressId);
-  }, [addressId, refreshQuote]);
+    if (addressId) void refreshQuote(addressId, promo);
+  }, [addressId, promo, refreshQuote]);
 
   async function place() {
     if (!quote || !addressId) return;
@@ -77,7 +82,7 @@ export function CheckoutView() {
         idemKey.current = null;
         if (e instanceof ApiError && ['PRICE_CHANGED', 'QUOTE_EXPIRED'].includes(e.code)) {
           setStale(true);
-          void refreshQuote(addressId);
+          void refreshQuote(addressId, promo);
         }
       }
       setPlaceError(e);
@@ -187,6 +192,12 @@ export function CheckoutView() {
               <dd className="m-0 text-right">
                 {formatVnd(quote.subtotalVnd) ?? t('totalUndetermined')}
               </dd>
+              {quote.discountVnd > 0 ? (
+                <>
+                  <dt>{t('discount', { code: quote.promoCode ?? '' })}</dt>
+                  <dd className="m-0 text-right text-green">−{formatVnd(quote.discountVnd)}</dd>
+                </>
+              ) : null}
               <dt>{t('shipping')}</dt>
               <dd className="m-0 text-right">
                 {quote.shippingNote === 'MANUAL_QUOTE'
@@ -198,6 +209,42 @@ export function CheckoutView() {
                 {formatVnd(quote.totalVnd) ?? t('totalUndetermined')}
               </dd>
             </dl>
+            <form
+              className="mt-3 flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setPromo(promoInput.trim() ? promoInput.trim().toUpperCase() : null);
+              }}
+            >
+              <div className="min-w-0 flex-1">
+                <Field id="promo" label={t('promoLabel')}>
+                  {(a) => (
+                    <TextInput
+                      {...a}
+                      value={promoInput}
+                      maxLength={40}
+                      autoComplete="off"
+                      onChange={(e) => setPromoInput(e.target.value)}
+                    />
+                  )}
+                </Field>
+              </div>
+              <Button type="submit" variant="secondary">
+                {t('promoApply')}
+              </Button>
+              {promo ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setPromo(null);
+                    setPromoInput('');
+                  }}
+                >
+                  {t('promoRemove')}
+                </Button>
+              ) : null}
+            </form>
             {quote.blockers.length > 0 ? (
               <div role="alert" className="mt-3 rounded-control bg-[#fdf2f1] p-3 text-[13px]">
                 <strong>{t('blocked')}</strong>

@@ -91,7 +91,7 @@ function VariantRow({ v, reload }: { v: AdminVariant; reload: () => void }) {
   }
 
   return (
-    <li className="rounded-card border border-line bg-white p-4 text-[13px]">
+    <li className="rounded-card border border-line bg-surface p-4 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
         <strong className="text-[14px]">{v.sku}</strong>
         <span>{v.packLabel}</span>
@@ -258,7 +258,7 @@ export function VariantsPanel({
         <form
           onSubmit={create}
           noValidate
-          className="mt-3 rounded-card border border-line bg-white p-4"
+          className="mt-3 rounded-card border border-line bg-surface p-4"
         >
           {createError ? <ActionError error={createError} /> : null}
           <PackagingFields

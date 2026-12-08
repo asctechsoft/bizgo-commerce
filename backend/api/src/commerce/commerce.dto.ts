@@ -54,6 +54,12 @@ export class QuoteRequestDto {
   items?: QuoteItemDto[];
 
   @ApiPropertyOptional() @IsOptional() @IsUUID() addressId?: string;
+
+  @ApiPropertyOptional({ description: 'Discount code; the server validates and applies it' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  promoCode?: string;
 }
 
 export class CreateOrderDto {
@@ -218,6 +224,81 @@ export class PriceCreateDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Date) @IsDate() validTo?: Date;
 }
 
+export class WholesalePriceCreateDto {
+  @ApiProperty() @IsUUID() variantId!: string;
+  @ApiProperty({ description: 'Quantity break; wholesale starts at 2 or more' })
+  @IsInt()
+  @Min(2)
+  @Max(100_000)
+  minQty!: number;
+  @ApiProperty({ description: 'Integer VND (đồng); must be below the retail price in force' })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SAFE)
+  unitPriceVnd!: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Date) @IsDate() validFrom?: Date;
+}
+
+export class WholesalePricesQueryDto {
+  @ApiPropertyOptional({ description: 'SKU or product name' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+  @ApiPropertyOptional({ enum: ['LIVE', 'SCHEDULED', 'ENDED'] })
+  @IsOptional()
+  @IsIn(['LIVE', 'SCHEDULED', 'ENDED'])
+  state?: 'LIVE' | 'SCHEDULED' | 'ENDED';
+  @ApiPropertyOptional({ minimum: 1, maximum: 200, default: 100 })
+  @IsOptional()
+  @Transform(({ value }) => int(value))
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+}
+
+export class PromotionCreateDto {
+  @ApiProperty({ description: '3-30 chars A-Z, 0-9, - or _ (stored upper-case)' })
+  @IsString()
+  @Length(3, 30)
+  code!: string;
+  @ApiProperty() @IsString() @Length(2, 120) name!: string;
+  @ApiProperty({ enum: ['PERCENT', 'FIXED'] }) @IsIn(['PERCENT', 'FIXED']) type!:
+    | 'PERCENT'
+    | 'FIXED';
+  @ApiProperty({ description: 'PERCENT: 1-100. FIXED: VND' })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SAFE)
+  value!: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(MAX_SAFE) minSubtotalVnd?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(MAX_SAFE) maxDiscountVnd?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(10_000_000) usageLimit?: number;
+  @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(1000) perUserLimit?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Date) @IsDate() validFrom?: Date;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Date) @IsDate() validTo?: Date;
+}
+
+export class PromotionsQueryDto {
+  @ApiPropertyOptional({ description: 'Code or name' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  q?: string;
+  @ApiPropertyOptional({ enum: ['LIVE', 'SCHEDULED', 'ENDED', 'PAUSED', 'EXHAUSTED'] })
+  @IsOptional()
+  @IsIn(['LIVE', 'SCHEDULED', 'ENDED', 'PAUSED', 'EXHAUSTED'])
+  state?: 'LIVE' | 'SCHEDULED' | 'ENDED' | 'PAUSED' | 'EXHAUSTED';
+  @ApiPropertyOptional({ minimum: 1, maximum: 200, default: 100 })
+  @IsOptional()
+  @Transform(({ value }) => int(value))
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+}
+
 export class CostCreateDto {
   @ApiProperty() @IsUUID() variantId!: string;
   @ApiProperty({ description: 'Integer VND (đồng)' })
@@ -345,6 +426,26 @@ export class SupportQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+}
+
+export class RevenueReportQueryDto {
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'First day (Vietnam), YYYY-MM-DD' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-30',
+    description: 'Last day (Vietnam), YYYY-MM-DD, inclusive',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to?: string;
+
+  @ApiPropertyOptional({ enum: ['RETAIL', 'WHOLESALE'], description: 'Omit for all channels' })
+  @IsOptional()
+  @IsIn(['RETAIL', 'WHOLESALE'])
+  channel?: 'RETAIL' | 'WHOLESALE';
 }
 
 export class DashboardQueryDto {

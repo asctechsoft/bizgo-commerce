@@ -3,7 +3,9 @@ import { Prisma } from '@bizgo/db';
 import { AppError, vndToJson } from '@bizgo/shared';
 import { Clock } from '../common/clock';
 import { Paginated } from '../common/http';
+import { AuditService } from '../infra/audit.service';
 import { PrismaService } from '../infra/prisma.service';
+import { SessionService } from '../auth/session.service';
 import { NON_SALES_STATUSES } from '../commerce/dashboard.service';
 
 const DAY_MS = 86_400_000;
@@ -110,7 +112,54 @@ export class CustomersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
+    private readonly audit: AuditService,
+    private readonly sessions: SessionService,
   ) {}
+
+  /**
+   * Marks a customer as a wholesale customer (or back to retail). It only adds/removes the WHOLESALE_CUSTOMER
+   * role: prices are not affected until checkout applies wholesale tiers (D08). Audited with a reason; the
+   * customer's sessions are revoked so the new role is read on the next sign-in.
+   */
+  async setWholesale(
+    actorId: string,
+    id: string,
+    enabled: boolean,
+    reason: string | undefined,
+    requestId: string,
+  ) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, ...this.base() },
+      include: INCLUDE,
+    });
+    if (!user) throw new AppError('NOT_FOUND', 'Không tìm thấy khách hàng.');
+    const isWholesale = user.roles.some((r) => r.role.code === 'WHOLESALE_CUSTOMER');
+    if (isWholesale === enabled) {
+      throw new AppError(
+        'INVALID_STATE_TRANSITION',
+        enabled ? 'Khách này đã là khách sỉ.' : 'Khách này chưa phải khách sỉ.',
+      );
+    }
+    const role = await this.prisma.role.findUnique({ where: { code: 'WHOLESALE_CUSTOMER' } });
+    if (!role) throw new AppError('NOT_FOUND', 'Vai trò khách sỉ chưa được cài đặt.');
+    await this.prisma.$transaction(async (tx) => {
+      if (enabled) await tx.userRole.create({ data: { userId: id, roleId: role.id } });
+      else await tx.userRole.deleteMany({ where: { userId: id, roleId: role.id } });
+      await this.audit.record(
+        {
+          actorId,
+          action: enabled ? 'customer.wholesale_granted' : 'customer.wholesale_revoked',
+          entityType: 'user',
+          entityId: id,
+          reason: reason ?? null,
+          requestId,
+        },
+        tx,
+      );
+    });
+    await this.sessions.revokeAllForUser(id, 'ROLE_CHANGED');
+    return { id, customerType: enabled ? 'WHOLESALE' : 'RETAIL' } as const;
+  }
 
   private base(): Prisma.UserWhereInput {
     return {

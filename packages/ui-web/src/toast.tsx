@@ -74,7 +74,7 @@ function Toast({ item, onClose }: { item: ToastItem; onClose: (id: number) => vo
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto relative flex animate-bg-rise items-start gap-3 overflow-hidden rounded-[14px] border border-line bg-white py-3 pl-4 pr-2 shadow-[0_12px_32px_#0f2d1c33]"
+      className="pointer-events-auto relative flex animate-bg-rise items-start gap-3 overflow-hidden rounded-[14px] border border-line bg-surface py-3 pl-4 pr-2 shadow-[0_12px_32px_#0f2d1c33]"
     >
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${s.bar}`} />
       <span

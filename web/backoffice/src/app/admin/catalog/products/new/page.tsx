@@ -113,7 +113,7 @@ function NewProduct() {
         <form onSubmit={submit} noValidate className="mt-5 grid max-w-3xl gap-5">
           {error ? <ActionError error={error} /> : null}
 
-          <section className="rounded-card border border-line bg-white p-4">
+          <section className="rounded-card border border-line bg-surface p-4">
             <h2 className="mt-0 text-[15px] font-bold">{t('infoTitle')}</h2>
             <Field id="np-name" label={t('name')}>
               {(a) => (
@@ -155,7 +155,7 @@ function NewProduct() {
             </Field>
           </section>
 
-          <section className="rounded-card border border-line bg-white p-4">
+          <section className="rounded-card border border-line bg-surface p-4">
             <h2 className="mt-0 text-[15px] font-bold">{t('packTitle')}</h2>
             <p className="mt-0 text-[12px] text-muted">{t('packHint')}</p>
             <ul className="m-0 grid list-none gap-4 p-0">
@@ -203,7 +203,7 @@ function NewProduct() {
             </Button>
             <Link
               href="/admin/catalog/products"
-              className="inline-flex min-h-tap items-center rounded-control border border-line bg-white px-4 text-[13px] font-bold"
+              className="inline-flex min-h-tap items-center rounded-control border border-line bg-surface px-4 text-[13px] font-bold"
             >
               {t('cancel')}
             </Link>

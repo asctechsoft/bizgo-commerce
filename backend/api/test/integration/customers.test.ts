@@ -213,3 +213,60 @@ describe('back-office customers', () => {
     expect(maskEmail('weird')).toBe('***');
   });
 });
+
+describe('wholesale customer toggle', () => {
+  it('grants and revokes the wholesale role with audit; rejects repeats, staff, and unauthorised roles', async () => {
+    const owner = await ownerSession(t);
+    const id = await account({ name: 'Đại lý A', ageDays: 3 });
+    const post = (auth: string, userId: string, body: Record<string, unknown>) =>
+      request(t.server)
+        .post(`/v1/admin/customers/${userId}/wholesale`)
+        .set('Authorization', auth)
+        .send(body);
+
+    const granted = await post(owner.auth, id, { enabled: true, reason: 'Đã gặp trực tiếp' });
+    expect(granted.status).toBe(201);
+    expect(granted.body.data.customerType).toBe('WHOLESALE');
+    const roles = await t.prisma.userRole.findMany({
+      where: { userId: id },
+      include: { role: true },
+    });
+    expect(roles.map((r) => r.role.code).sort()).toEqual(['CUSTOMER', 'WHOLESALE_CUSTOMER']);
+
+    // already wholesale: refused, nothing duplicated
+    expect((await post(owner.auth, id, { enabled: true })).status).toBe(409);
+
+    const list = await request(t.server)
+      .get('/v1/admin/customers?type=WHOLESALE&limit=100')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    expect(list.body.data.map((c: { id: string }) => c.id)).toContain(id);
+
+    const revoked = await post(owner.auth, id, { enabled: false });
+    expect(revoked.status).toBe(201);
+    expect((await post(owner.auth, id, { enabled: false })).status).toBe(409);
+
+    const audit = await t.prisma.auditLog.findMany({ where: { entityId: id } });
+    expect(audit.map((a) => a.action)).toEqual(
+      expect.arrayContaining(['customer.wholesale_granted', 'customer.wholesale_revoked']),
+    );
+    expect(audit.find((a) => a.action === 'customer.wholesale_granted')?.reason).toBe(
+      'Đã gặp trực tiếp',
+    );
+
+    // a staff account is not a customer: not found
+    const staff = await account({ name: 'NV', ageDays: 1, roles: ['SALES_CS'] });
+    expect((await post(owner.auth, staff, { enabled: true })).status).toBe(404);
+
+    // accountant has no wholesale:review
+    const acc = await t.createUser({
+      identity: `acc-ws-${Date.now()}@example.test`,
+      password: PW,
+      roles: ['ACCOUNTANT'],
+    });
+    const tokens = await t.app
+      .get(SessionService)
+      .create(acc, 'ADMIN', { ipHash: null, uaHash: null }, { mfaVerifiedAt: t.clock.now() });
+    expect((await post(`Bearer ${tokens.accessToken}`, id, { enabled: true })).status).toBe(403);
+  });
+});

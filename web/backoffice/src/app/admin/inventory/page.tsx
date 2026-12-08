@@ -109,7 +109,7 @@ function Inventory() {
         ) : rows.length === 0 ? (
           <EmptyState title={t('empty')} />
         ) : (
-          <div className="overflow-x-auto rounded-card border border-line bg-white">
+          <div className="overflow-x-auto rounded-card border border-line bg-surface">
             <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
               <caption className="sr-only">{t('title')}</caption>
               <thead className="bg-green-soft text-muted">
@@ -154,7 +154,11 @@ function Inventory() {
       </div>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
-        <form onSubmit={adjust} noValidate className="rounded-card border border-line bg-white p-4">
+        <form
+          onSubmit={adjust}
+          noValidate
+          className="rounded-card border border-line bg-surface p-4"
+        >
           <h2 className="mt-0 text-[15px] font-bold">{t('adjust')}</h2>
           {formError ? <ActionError error={formError} /> : null}
           <Field id="a-wh" label={t('warehouse')}>
@@ -192,7 +196,7 @@ function Inventory() {
         <form
           onSubmit={createWarehouse}
           noValidate
-          className="rounded-card border border-line bg-white p-4"
+          className="rounded-card border border-line bg-surface p-4"
         >
           <h2 className="mt-0 text-[15px] font-bold">{t('newWarehouse')}</h2>
           {whError ? <ActionError error={whError} /> : null}

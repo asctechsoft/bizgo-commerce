@@ -11,6 +11,7 @@ import {
   type QuoteResult,
   type StorageClassName,
 } from './pricing.engine';
+import { PromotionsService } from './promotions.service';
 import { SettingsService } from './settings.service';
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -35,6 +36,8 @@ export interface QuoteDto {
     lineTotalVnd: number | null;
   }[];
   subtotalVnd: number | null;
+  discountVnd: number;
+  promoCode: string | null;
   shippingFeeVnd: number | null;
   shippingNote: 'MANUAL_QUOTE' | null;
   totalVnd: number | null;
@@ -46,6 +49,8 @@ export interface BuiltQuote {
   result: QuoteResult;
   items: QuoteItemInput[];
   address: { id: string; province: string } | null;
+  /** Set when a valid promotion code is applied; consumed by order creation. */
+  promotion: { id: string; code: string; discountVnd: bigint } | null;
 }
 
 /** Quote = server-side, versioned, expiring snapshot. The client never supplies a price (ADR-0006/0010). */
@@ -55,6 +60,7 @@ export class QuoteService {
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryService,
     private readonly settings: SettingsService,
+    private readonly promotions: PromotionsService,
     private readonly clock: Clock,
   ) {}
 
@@ -62,7 +68,11 @@ export class QuoteService {
   async build(
     db: Db,
     userId: string,
-    input: { items?: QuoteItemInput[] | undefined; addressId?: string | null | undefined },
+    input: {
+      items?: QuoteItemInput[] | undefined;
+      addressId?: string | null | undefined;
+      promoCode?: string | null | undefined;
+    },
   ): Promise<BuiltQuote> {
     let items = input.items;
     if (!items) {
@@ -129,8 +139,39 @@ export class QuoteService {
     }
 
     const { policy } = await this.settings.commerce(db);
-    const result = computeQuote(lines, address, policy, now);
-    return { result, items: normalized, address };
+    let result = computeQuote(lines, address, policy, now);
+    let promotion: BuiltQuote['promotion'] = null;
+    const code = input.promoCode?.trim();
+    if (code && result.subtotalVnd !== null) {
+      try {
+        const ev = await this.promotions.evaluate(db, {
+          code,
+          subtotal: result.subtotalVnd,
+          userId,
+        });
+        promotion = {
+          id: ev.promotion.id,
+          code: ev.promotion.code,
+          discountVnd: ev.discountVnd,
+        };
+        result = {
+          ...result,
+          discountVnd: ev.discountVnd,
+          promoCode: ev.promotion.code,
+          totalVnd: result.canPlaceOrder ? result.subtotalVnd - ev.discountVnd : null,
+        };
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+        // an unusable code blocks the order until the customer removes or fixes it
+        result = {
+          ...result,
+          canPlaceOrder: false,
+          totalVnd: null,
+          blockers: [...result.blockers, { code: err.code, message: err.message }],
+        };
+      }
+    }
+    return { result, items: normalized, address, promotion };
   }
 
   toDto(q: { id: string; version: number; expiresAt: Date }, r: QuoteResult): QuoteDto {
@@ -150,6 +191,8 @@ export class QuoteService {
         lineTotalVnd: n(l.lineTotalVnd),
       })),
       subtotalVnd: n(r.subtotalVnd),
+      discountVnd: vndToJson(r.discountVnd),
+      promoCode: r.promoCode,
       shippingFeeVnd: n(r.shippingFeeVnd),
       shippingNote: r.shippingNote,
       totalVnd: n(r.totalVnd),
@@ -160,7 +203,11 @@ export class QuoteService {
 
   async create(
     userId: string,
-    input: { items?: QuoteItemInput[] | undefined; addressId?: string | null | undefined },
+    input: {
+      items?: QuoteItemInput[] | undefined;
+      addressId?: string | null | undefined;
+      promoCode?: string | null | undefined;
+    },
     db: Db = this.prisma,
   ): Promise<QuoteDto> {
     const built = await this.build(db, userId, input);
@@ -173,6 +220,7 @@ export class QuoteService {
         addressId: built.address?.id ?? null,
         snapshot: {
           items: built.items,
+          promoCode: built.promotion?.code ?? null,
           lines: dto0.lines,
           subtotalVnd: dto0.subtotalVnd,
           totalVnd: dto0.totalVnd,

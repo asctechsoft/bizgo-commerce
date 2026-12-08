@@ -13,12 +13,14 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
+import { MfaQrCode } from './MfaQrCode';
+import { OtpBoxes } from './OtpBoxes';
 import {
   ApiError,
   checkIdentity,
   type ApiClient,
   type Realm,
-  type SessionSummary,
+  type SessionView,
 } from '@bizgo/contracts';
 import { Button, ErrorState, Field, Loader, TextInput } from '@bizgo/ui-web';
 import { backofficeApi, errorKey } from '@/lib/api';
@@ -29,7 +31,7 @@ import { PasswordInput } from './PasswordInput';
 type BackRealm = Exclude<Realm, 'CUSTOMER'>;
 
 interface Ctx {
-  session: SessionSummary;
+  session: SessionView;
   api: ApiClient;
   logout: () => Promise<void>;
 }
@@ -50,7 +52,7 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
   const router = useRouter();
   const notify = useNotify();
   const api = useMemo(() => backofficeApi(realm), [realm]);
-  const [session, setSession] = useState<SessionSummary | null>(null);
+  const [session, setSession] = useState<SessionView | null>(null);
   const [failure, setFailure] = useState<{ key: string; requestId?: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -122,7 +124,7 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
 
 export function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto my-10 w-full max-w-[480px] rounded-card border border-line bg-white p-6 shadow-card sm:p-8">
+    <main className="mx-auto my-10 w-full max-w-[480px] rounded-card border border-line bg-surface p-6 shadow-card sm:p-8">
       <h1 className="mb-5 mt-0 text-2xl font-extrabold">{title}</h1>
       {children}
     </main>
@@ -168,6 +170,18 @@ function MfaPanel({
   const [recovery, setRecovery] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  async function copyKey(key: string) {
+    try {
+      await navigator.clipboard.writeText(key);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard can be blocked; the key is visible anyway */
+    }
+  }
 
   async function start() {
     setBusy(true);
@@ -183,15 +197,16 @@ function MfaPanel({
 
   async function verify(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
-    const code = String(new FormData(ev.currentTarget).get('code') ?? '').trim();
+    const entered = code.trim();
     setBusy(true);
     setError(null);
     try {
-      const r = await api.auth.mfaVerify(code);
+      const r = await api.auth.mfaVerify(entered);
       if (r.recoveryCodes) setRecovery(r.recoveryCodes);
       else onDone();
     } catch (e) {
       setError(te(errorKey(e).key));
+      setCode('');
     } finally {
       setBusy(false);
     }
@@ -214,51 +229,194 @@ function MfaPanel({
   }
 
   const needEnroll = !enrolled && !secret;
+  const logoutButton = (
+    <Button variant="ghost" className="w-full" onClick={onLogout} disabled={busy}>
+      {te('common.logout')}
+    </Button>
+  );
+  const errorLine = error ? (
+    <p role="alert" className="mb-3 text-center font-semibold text-danger">
+      {error}
+    </p>
+  ) : null;
+
   return (
-    <Shell title={t('title')}>
-      <p className="text-[13px]">{needEnroll || secret ? t('enrollText') : t('verifyText')}</p>
-      {error ? (
-        <p role="alert" className="mb-3 font-semibold text-danger">
-          {error}
-        </p>
-      ) : null}
+    <MfaFrame title={t('title')} wide={!!secret}>
+      <p className="mx-auto mb-5 mt-0 max-w-[560px] text-center text-[14px] text-muted">
+        {needEnroll || secret ? t('enrollText') : t('verifyText')}
+      </p>
+      {errorLine}
       {needEnroll ? (
-        <Button onClick={start} loading={busy} className="w-full">
-          {t('enrollStart')}
-        </Button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button onClick={start} loading={busy} className="w-full">
+            {t('enrollStart')}
+          </Button>
+          {logoutButton}
+        </div>
       ) : (
-        <>
+        <form onSubmit={verify} noValidate>
           {secret ? (
-            <div className="mb-4 rounded-control bg-green-soft p-3 text-[13px]">
-              <strong>{t('secret')}</strong>
-              <code className="mt-1 block break-all font-mono text-[14px]">{secret.secret}</code>
-              <a className="mt-2 inline-block text-green underline" href={secret.otpauthUrl}>
-                {t('otpauth')}
-              </a>
-            </div>
-          ) : null}
-          <form onSubmit={verify} noValidate>
+            <>
+              <div className="mb-5 flex flex-col items-center gap-5 rounded-card bg-green-soft p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
+                <MfaQrCode value={secret.otpauthUrl} alt={t('qrAlt')} />
+                <div className="w-full min-w-0 sm:border-l sm:border-line sm:pl-6">
+                  <h2 className="m-0 text-[17px] font-extrabold">{t('setupTitle')}</h2>
+                  <ol className="m-0 mt-3 grid list-none gap-2 p-0 text-[13px]">
+                    {(['step1', 'step2'] as const).map((k, i) => (
+                      <li key={k} className="flex items-start gap-3">
+                        <span
+                          aria-hidden="true"
+                          className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-green-mint text-[12px] font-bold text-green"
+                        >
+                          {i + 1}
+                        </span>
+                        <span>{t(k)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 py-2">
+                    <code
+                      aria-label={t('secret')}
+                      className="break-all font-mono text-[15px] font-bold tracking-wider text-green-deep"
+                    >
+                      {secret.secret.replace(/(.{4})(?=.)/g, '$1 ')}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void copyKey(secret.secret)}
+                      aria-label={copied ? t('copied') : t('copyKey')}
+                      title={copied ? t('copied') : t('copyKey')}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-control text-green transition hover:bg-green-mint"
+                    >
+                      {copied ? (
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M5 12.5l4.5 4.5L19 7.5" />
+                        </svg>
+                      ) : (
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="9" y="9" width="11" height="11" rx="2" />
+                          <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                  <p className="mb-0 mt-2 text-[12px] text-muted">
+                    {t('secretNote')}{' '}
+                    <a className="text-green underline" href={secret.otpauthUrl}>
+                      {t('otpauth')}
+                    </a>
+                  </p>
+                </div>
+              </div>
+              <p className="mb-3 mt-0 text-center text-[13px] font-bold">{t('enterCode')}</p>
+              <OtpBoxes
+                value={code}
+                onChange={setCode}
+                disabled={busy}
+                label={t('code')}
+                invalid={!!error}
+              />
+            </>
+          ) : (
             <Field id="mfa-code" label={t('code')}>
               {(a) => (
                 <TextInput
                   {...a}
                   name="code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={11}
                 />
               )}
             </Field>
-            <Button type="submit" loading={busy} className="w-full">
+          )}
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={!!secret && code.length < 6}
+              className="w-full"
+            >
               {t('submit')}
             </Button>
-          </form>
-        </>
+            {logoutButton}
+          </div>
+        </form>
       )}
-      <Button variant="ghost" className="mt-3 w-full" onClick={onLogout}>
-        {te('common.logout')}
-      </Button>
-    </Shell>
+    </MfaFrame>
+  );
+}
+
+/** Centered card for the two-factor step: shield badge, title flanked by rules, wider once the QR is shown. */
+function MfaFrame({
+  title,
+  wide,
+  children,
+}: {
+  title: string;
+  wide: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <main
+      className={`mx-auto my-10 w-full rounded-card border border-line bg-surface p-6 shadow-card sm:p-8 ${
+        wide ? 'max-w-[720px]' : 'max-w-[520px]'
+      }`}
+    >
+      <div className="mb-3 grid place-items-center">
+        <span className="grid h-16 w-16 place-items-center rounded-card bg-green-mint text-green">
+          <svg
+            width="34"
+            height="34"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
+            <rect x="9.2" y="10.5" width="5.6" height="4.6" rx="1" />
+            <path d="M10.2 10.5V9a1.8 1.8 0 0 1 3.6 0v1.5" />
+          </svg>
+        </span>
+      </div>
+      <div className="mb-3 flex items-center gap-4">
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 bg-gradient-to-r from-transparent to-line"
+        />
+        <h1 className="m-0 text-center text-2xl font-extrabold">{title}</h1>
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 bg-gradient-to-l from-transparent to-line"
+        />
+      </div>
+      {children}
+    </main>
   );
 }
 

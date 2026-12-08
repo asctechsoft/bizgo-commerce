@@ -102,7 +102,7 @@ export function Card({
     <section
       aria-labelledby={id}
       className={cx(
-        'min-w-0 rounded-card border border-line bg-white p-4 shadow-card sm:p-5',
+        'min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-5',
         className,
       )}
     >

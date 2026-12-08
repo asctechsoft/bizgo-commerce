@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@bizgo/ui-web';
+import type { Permission } from '@bizgo/shared';
 import { useLive } from '@/lib/use-live';
+import { AvatarMenu } from './AvatarMenu';
 import { useBackoffice } from './AuthGate';
 import { NavIcon, type NavIconName } from './NavIcons';
 
@@ -16,8 +17,8 @@ interface NavItem {
   href?: string;
   exact?: boolean;
   badge?: 'pendingOrders';
-  /** Only shown to the OWNER (the API enforces it; this just avoids a screen that would answer 403). */
-  ownerOnly?: boolean;
+  /** Shown only when the session holds this permission (the API enforces it; this avoids a screen that would answer 403). */
+  needs?: Permission;
 }
 interface NavGroup {
   key: string;
@@ -32,36 +33,58 @@ const NAV: NavGroup[] = [
   {
     key: 'sales',
     items: [
-      { key: 'products', icon: 'box', href: '/admin/catalog/products' },
-      { key: 'categories', icon: 'tag', href: '/admin/catalog/categories' },
-      { key: 'orders', icon: 'cart', href: '/admin/orders', badge: 'pendingOrders' },
-      { key: 'shipping', icon: 'truck', href: '/admin/shipping' },
-      { key: 'wholesalePricing', icon: 'percent', href: '/admin/wholesalePricing' },
-      { key: 'channels', icon: 'store', href: '/admin/channels' },
+      { key: 'products', icon: 'box', href: '/admin/catalog/products', needs: 'catalog:read:all' },
+      {
+        key: 'categories',
+        icon: 'tag',
+        href: '/admin/catalog/categories',
+        needs: 'catalog:read:all',
+      },
+      {
+        key: 'orders',
+        icon: 'cart',
+        href: '/admin/orders',
+        needs: 'order:read:all',
+        badge: 'pendingOrders',
+      },
+      { key: 'shipping', icon: 'truck', href: '/admin/shipping', needs: 'shipment:manage' },
+      { key: 'promotions', icon: 'gift', href: '/admin/promotions', needs: 'discount:approve' },
+      {
+        key: 'wholesalePricing',
+        icon: 'percent',
+        href: '/admin/wholesalePricing',
+        needs: 'price:read:tier',
+      },
+      { key: 'channels', icon: 'store', href: '/admin/channels', needs: 'order:read:all' },
     ],
   },
   {
     key: 'customers',
     items: [
-      { key: 'customers', icon: 'users', href: '/admin/customers' },
-      { key: 'agents', icon: 'handshake', href: '/admin/agents' },
-      { key: 'quotes', icon: 'file', href: '/admin/inquiries' },
-      { key: 'support', icon: 'headset', href: '/admin/support' },
+      { key: 'customers', icon: 'users', href: '/admin/customers', needs: 'pii:read' },
+      { key: 'agents', icon: 'handshake', href: '/admin/agents', needs: 'wholesale:review' },
+      { key: 'quotes', icon: 'file', href: '/admin/inquiries', needs: 'quote:approve' },
+      { key: 'support', icon: 'headset', href: '/admin/support', needs: 'support:handle' },
     ],
   },
   {
     key: 'finance',
     items: [
-      { key: 'payments', icon: 'wallet', href: '/admin/payments' },
-      { key: 'revenue', icon: 'chart', href: '/admin/revenue' },
-      { key: 'reports', icon: 'bars', href: '/admin/reports' },
+      {
+        key: 'payments',
+        icon: 'wallet',
+        href: '/admin/payments',
+        needs: 'payment:verify-transfer',
+      },
+      { key: 'revenue', icon: 'chart', href: '/admin/revenue', needs: 'order:read:all' },
+      { key: 'reports', icon: 'bars', href: '/admin/reports', needs: 'order:read:all' },
     ],
   },
   {
     key: 'system',
     items: [
-      { key: 'accounts', icon: 'shield', href: '/admin/accounts', ownerOnly: true },
-      { key: 'settings', icon: 'gear', href: '/admin/settings' },
+      { key: 'accounts', icon: 'shield', href: '/admin/accounts', needs: 'user:manage' },
+      { key: 'settings', icon: 'gear', href: '/admin/settings', needs: 'settings:write' },
     ],
   },
 ];
@@ -89,11 +112,10 @@ function usePendingOrders(): number | null {
 export function AdminShell({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const pathname = usePathname();
-  const { session, logout } = useBackoffice();
+  const { session } = useBackoffice();
   const pending = usePendingOrders();
 
-  const isOwner = session.user.roles.includes('OWNER');
-  const visible = (i: NavItem) => !i.ownerOnly || isOwner;
+  const visible = (i: NavItem) => !i.needs || session.permissions.includes(i.needs);
   const isActive = (i: NavItem) =>
     !!i.href && (i.exact ? pathname === i.href : pathname.startsWith(i.href));
   const badgeOf = (i: NavItem) => (i.badge === 'pendingOrders' && pending ? pending : null);
@@ -102,7 +124,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen md:grid md:grid-cols-[256px_1fr]">
       <a
         href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-2"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-surface focus:p-2"
       >
         {t('common.skip')}
       </a>
@@ -142,7 +164,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {/* desktop: grouped menu */}
         <nav
           aria-label={t('nav.aria')}
-          className="hidden min-h-0 flex-1 overflow-y-auto px-3 pb-3 md:block"
+          className="nav-scroll hidden min-h-0 flex-1 overflow-y-auto px-3 pb-3 md:block"
         >
           {NAV.map((g) => ({ ...g, items: g.items.filter(visible) }))
             .filter((g) => g.items.length > 0)
@@ -202,31 +224,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </div>
             ))}
         </nav>
-
-        <div className="hidden border-t border-[#ffffff26] px-3 py-3 md:block">
-          <Link
-            href="/admin/account"
-            aria-current={pathname === '/admin/account' ? 'page' : undefined}
-            className="mb-2 flex min-h-tap items-center justify-center rounded-control border border-[#ffffff40] px-3 text-[13px] font-semibold text-white hover:bg-[#1b6b3c]"
-          >
-            {t('nav.account')}
-          </Link>
-          <Button variant="ghost" className="w-full" onClick={() => void logout()}>
-            {t('common.logout')}
-          </Button>
-        </div>
       </aside>
-      <div id="content" className="min-w-0 p-4 sm:p-6">
-        <div className="mb-4 flex items-center justify-end gap-2 md:hidden">
-          <Link
-            href="/admin/account"
-            className="inline-flex min-h-tap items-center rounded-control border border-line bg-white px-4 text-[13px] font-bold"
-          >
-            {t('nav.account')}
-          </Link>
-          <Button variant="ghost" onClick={() => void logout()}>
-            {t('common.logout')}
-          </Button>
+      <div id="content" className="relative min-w-0 p-4 sm:p-6">
+        {/* Sits on the page-title row (same top padding as the content), out of the normal flow. */}
+        <div className="absolute right-4 top-4 z-30 sm:right-6 sm:top-6">
+          <AvatarMenu />
         </div>
         {children}
       </div>

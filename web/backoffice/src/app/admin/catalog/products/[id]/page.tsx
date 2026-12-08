@@ -79,7 +79,7 @@ function SideStat({
     >
       <span
         className={cx(
-          'flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/70',
+          'flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface/70',
           iconTones[tone],
         )}
       >
@@ -112,7 +112,7 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
         type="button"
         onClick={onClose}
         autoFocus
-        className="absolute right-4 top-4 min-h-tap rounded-control bg-white px-4 text-[13px] font-bold"
+        className="absolute right-4 top-4 min-h-tap rounded-control bg-surface px-4 text-[13px] font-bold"
       >
         {t('close')}
       </button>
@@ -136,7 +136,7 @@ function Gallery({ p }: { p: AdminProduct }) {
             type="button"
             onClick={() => setZoom(true)}
             aria-label={t('zoomImage')}
-            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-[18px] shadow hover:bg-white"
+            className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-surface/90 text-[18px] shadow hover:bg-surface"
           >
             ⤢
           </button>
@@ -292,7 +292,7 @@ function Detail() {
         </ol>
       </nav>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+      <div className="admin-head mt-2 flex flex-wrap items-center justify-between gap-3">
         <h1 className="m-0 text-[30px] font-extrabold leading-tight max-sm:text-[24px]">
           {t('detailTitle')}
         </h1>
@@ -301,7 +301,7 @@ function Detail() {
             {canEdit ? (
               <Link
                 href={`/admin/catalog/products/${p.id}/edit`}
-                className="inline-flex min-h-tap items-center justify-center gap-2 rounded-control border border-green bg-white px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
+                className="inline-flex min-h-tap items-center justify-center gap-2 rounded-control border border-green bg-surface px-4 py-2 text-[13px] font-bold text-green hover:bg-green-mint"
               >
                 <IconPencil className="h-4 w-4" />
                 {t('edit')}
@@ -343,7 +343,7 @@ function Detail() {
       ) : (
         <>
           <div className="mt-4 grid grid-cols-1 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <div className="grid min-w-0 grid-cols-1 gap-4 rounded-card border border-line bg-white p-4 shadow-card sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)] sm:p-5">
+            <div className="grid min-w-0 grid-cols-1 gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)] sm:p-5">
               <Gallery p={p} />
               <div className="min-w-0">
                 <h2 className="m-0 break-words text-[24px] font-extrabold leading-tight max-sm:text-[20px]">

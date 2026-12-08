@@ -15,7 +15,7 @@ const BUTTON_BASE =
   'inline-flex min-h-tap items-center justify-center gap-2 rounded-control border px-4 py-2 text-[13px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60';
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary: 'border-green bg-green text-white hover:bg-green-deep',
-  secondary: 'border-green bg-white text-green hover:bg-green-mint',
+  secondary: 'border-green bg-surface text-green hover:bg-green-mint',
   ghost: 'border-green-mint bg-green-mint text-green hover:bg-[#d9efe0]',
   orange: 'border-orange-deep bg-orange-deep text-white hover:bg-[#a84609]',
 };
@@ -97,7 +97,7 @@ export function Field({
 }
 
 const INPUT =
-  'min-h-tap w-full rounded-control border border-line bg-white px-3 py-2 text-[14px] text-ink placeholder:text-muted aria-[invalid=true]:border-danger';
+  'min-h-tap w-full rounded-control border border-line bg-surface px-3 py-2 text-[14px] text-ink placeholder:text-muted aria-[invalid=true]:border-danger';
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...rest} className={cx(INPUT, className)} />;
@@ -188,7 +188,7 @@ export function Loader({
         base,
         variant === 'section' && 'w-full py-12',
         variant === 'page' && 'min-h-[60vh] w-full py-16',
-        variant === 'overlay' && 'fixed inset-0 z-[100] bg-white/80 backdrop-blur-[2px]',
+        variant === 'overlay' && 'fixed inset-0 z-[100] bg-surface/80 backdrop-blur-[2px]',
         className,
       )}
     >

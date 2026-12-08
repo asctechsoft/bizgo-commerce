@@ -759,6 +759,16 @@
               "default": 50,
               "type": "number"
             }
+          },
+          {
+            "name": "entityType",
+            "required": false,
+            "in": "query",
+            "description": "Only rows about this kind of entity",
+            "schema": {
+              "example": "user",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1064,6 +1074,46 @@
         ]
       }
     },
+    "/v1/admin/customers/{id}/wholesale": {
+      "post": {
+        "operationId": "AdminController_setCustomerWholesale",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WholesaleToggleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark a customer as wholesale (or back to retail); audited, revokes sessions",
+        "tags": [
+          "Admin Catalog",
+          "Admin Customers"
+        ]
+      }
+    },
     "/v1/admin/audit": {
       "get": {
         "operationId": "AdminController_audit",
@@ -1085,6 +1135,16 @@
               "maximum": 200,
               "default": 50,
               "type": "number"
+            }
+          },
+          {
+            "name": "entityType",
+            "required": false,
+            "in": "query",
+            "description": "Only rows about this kind of entity",
+            "schema": {
+              "example": "user",
+              "type": "string"
             }
           }
         ],
@@ -1897,6 +1957,60 @@
         ]
       }
     },
+    "/v1/admin/revenue/report": {
+      "get": {
+        "operationId": "AdminCommerceController_revenueReport",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day (Vietnam), YYYY-MM-DD",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day (Vietnam), YYYY-MM-DD, inclusive",
+            "schema": {
+              "example": "2026-12-30",
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "required": false,
+            "in": "query",
+            "description": "Omit for all channels",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RETAIL",
+                "WHOLESALE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revenue and profit report (profit/cost fields need margin:read, otherwise null)",
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
     "/v1/admin/carriers": {
       "get": {
         "operationId": "AdminCommerceController_listCarriers",
@@ -2120,6 +2234,234 @@
             }
           }
         },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/promotions": {
+      "get": {
+        "operationId": "AdminCommerceController_listPromotions",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Code or name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LIVE",
+                "SCHEDULED",
+                "ENDED",
+                "PAUSED",
+                "EXHAUSTED"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Discount codes with state and usage (nothing is seeded)",
+        "tags": [
+          "Admin Commerce"
+        ]
+      },
+      "post": {
+        "operationId": "AdminCommerceController_createPromotion",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/promotions/{id}/{action}": {
+      "post": {
+        "operationId": "AdminCommerceController_promotionAction",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/wholesale-prices": {
+      "get": {
+        "operationId": "AdminCommerceController_listWholesalePrices",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "SKU or product name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LIVE",
+                "SCHEDULED",
+                "ENDED"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Wholesale price tiers (management view; checkout still prices as retail)",
+        "tags": [
+          "Admin Commerce"
+        ]
+      },
+      "post": {
+        "operationId": "AdminCommerceController_setWholesalePrice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WholesalePriceCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Commerce"
+        ]
+      }
+    },
+    "/v1/admin/wholesale-prices/{id}/end": {
+      "post": {
+        "operationId": "AdminCommerceController_endWholesalePrice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": ""
@@ -3539,6 +3881,124 @@
                 "SPAM"
               ]
             }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Name, email, phone or message text",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, YYYY-MM-DD (Vietnam time)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day inclusive, YYYY-MM-DD (Vietnam time)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Content"
+        ]
+      }
+    },
+    "/v1/admin/inquiries/summary": {
+      "get": {
+        "operationId": "AdminContentController_inquiriesSummary",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUOTE",
+                "CONTACT",
+                "NEWSLETTER"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "IN_PROGRESS",
+                "DONE",
+                "SPAM"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Name, email, phone or message text",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "First day, YYYY-MM-DD (Vietnam time)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Last day inclusive, YYYY-MM-DD (Vietnam time)",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4202,6 +4662,22 @@
           }
         }
       },
+      "WholesaleToggleDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true = mark as wholesale customer, false = back to retail"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why (recorded in the audit trail)"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
       "StaffCreateDto": {
         "type": "object",
         "properties": {
@@ -4310,6 +4786,10 @@
           },
           "addressId": {
             "type": "string"
+          },
+          "promoCode": {
+            "type": "string",
+            "description": "Discount code; the server validates and applies it"
           }
         }
       },
@@ -4513,6 +4993,80 @@
         },
         "required": [
           "variantId",
+          "unitPriceVnd"
+        ]
+      },
+      "PromotionCreateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "3-30 chars A-Z, 0-9, - or _ (stored upper-case)"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "FIXED"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "PERCENT: 1-100. FIXED: VND"
+          },
+          "minSubtotalVnd": {
+            "type": "number"
+          },
+          "maxDiscountVnd": {
+            "type": "number"
+          },
+          "usageLimit": {
+            "type": "number"
+          },
+          "perUserLimit": {
+            "type": "number"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "validTo": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "value"
+        ]
+      },
+      "WholesalePriceCreateDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "minQty": {
+            "type": "number",
+            "description": "Quantity break; wholesale starts at 2 or more"
+          },
+          "unitPriceVnd": {
+            "type": "number",
+            "description": "Integer VND (đồng); must be below the retail price in force"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variantId",
+          "minQty",
           "unitPriceVnd"
         ]
       },

@@ -483,15 +483,15 @@ export class ContentService {
   async inquiriesList(q: {
     kind?: 'QUOTE' | 'CONTACT' | 'NEWSLETTER' | undefined;
     status?: InquiryStatusCode | undefined;
+    search?: string | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
     page?: number | undefined;
     limit?: number | undefined;
   }) {
     const page = q.page ?? 1;
     const limit = q.limit ?? 20;
-    const where: Prisma.InquiryWhereInput = {
-      ...(q.kind ? { kind: q.kind } : {}),
-      ...(q.status ? { status: q.status } : {}),
-    };
+    const where = this.inquiryWhere(q);
     const [total, rows] = await Promise.all([
       this.prisma.inquiry.count({ where }),
       this.prisma.inquiry.findMany({
@@ -501,11 +501,21 @@ export class ContentService {
         take: limit,
       }),
     ]);
+    const handlerIds = [...new Set(rows.map((r) => r.handledBy).filter((x): x is string => !!x))];
+    const handlers = handlerIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: handlerIds } },
+          select: { id: true, displayName: true },
+        })
+      : [];
+    const handlerName = new Map(handlers.map((h) => [h.id, h.displayName]));
     return new Paginated(
       rows.map((r) => ({
         id: r.id,
         kind: r.kind,
         status: r.status,
+        handledByName: r.handledBy ? (handlerName.get(r.handledBy) ?? null) : null,
+        updatedAt: r.updatedAt,
         fullName: r.fullName,
         phone: r.phone,
         email: r.email,
@@ -519,6 +529,58 @@ export class ContentService {
       limit,
       total,
     );
+  }
+
+  private inquiryWhere(q: {
+    kind?: 'QUOTE' | 'CONTACT' | 'NEWSLETTER' | undefined;
+    status?: InquiryStatusCode | undefined;
+    search?: string | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
+  }): Prisma.InquiryWhereInput {
+    const needle = q.search?.trim();
+    // dates are Vietnamese calendar days (UTC+7); "to" is inclusive
+    const day = (ymd: string, plus: number) =>
+      new Date(Date.parse(ymd + 'T00:00:00Z') - 7 * 3_600_000 + plus * 86_400_000);
+    return {
+      ...(q.kind ? { kind: q.kind } : {}),
+      ...(q.status ? { status: q.status } : {}),
+      ...(needle
+        ? {
+            OR: [
+              { fullName: { contains: needle, mode: 'insensitive' } },
+              { email: { contains: needle, mode: 'insensitive' } },
+              { phone: { contains: needle } },
+              { message: { contains: needle, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+      ...(q.from || q.to
+        ? {
+            createdAt: {
+              ...(q.from ? { gte: day(q.from, 0) } : {}),
+              ...(q.to ? { lt: day(q.to, 1) } : {}),
+            },
+          }
+        : {}),
+    };
+  }
+
+  /** Counts per status for the same filters (status itself ignored), for the screen's KPI cards. */
+  async inquiriesSummary(q: {
+    kind?: 'QUOTE' | 'CONTACT' | 'NEWSLETTER' | undefined;
+    search?: string | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
+  }) {
+    const rows = await this.prisma.inquiry.groupBy({
+      by: ['status'],
+      where: this.inquiryWhere(q),
+      _count: { _all: true },
+    });
+    const out = { NEW: 0, IN_PROGRESS: 0, DONE: 0, SPAM: 0 };
+    for (const r of rows) out[r.status] = r._count._all;
+    return { ...out, total: out.NEW + out.IN_PROGRESS + out.DONE + out.SPAM };
   }
 
   async inquirySetStatus(

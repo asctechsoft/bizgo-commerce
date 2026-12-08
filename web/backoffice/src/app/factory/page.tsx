@@ -18,7 +18,7 @@ function FactoryHome() {
       <p className="mt-3 font-semibold">
         {t('factory.welcome', { name: session.user.displayName })}
       </p>
-      <div role="note" className="mt-4 rounded-card border border-line bg-white p-5 text-[14px]">
+      <div role="note" className="mt-4 rounded-card border border-line bg-surface p-5 text-[14px]">
         {t('factory.notReady')}
       </div>
     </main>

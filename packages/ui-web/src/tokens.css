@@ -3,6 +3,19 @@
  * Green/orange branding and radii are preserved; semantics/accessibility are rebuilt (ADR-0011).
  */
 :root {
+  /* RGB channels for Tailwind colours (see tailwind-preset.cjs). Light values equal the hex tokens below. */
+  --c-green: 23 106 58;
+  --c-green-deep: 16 75 42;
+  --c-green-mint: 233 247 237;
+  --c-green-soft: 245 248 244;
+  --c-ink: 28 44 36;
+  --c-muted: 95 111 102;
+  --c-line: 227 235 228;
+  --c-surface: 255 255 255;
+  --c-page: 247 250 246;
+  --c-orange-deep: 201 86 15;
+  --c-danger: 179 38 30;
+  --c-focus: 126 220 153;
   --bg-green: #176a3a;
   --bg-deep: #104b2a;
   --bg-mint: #e9f7ed;
@@ -27,8 +40,8 @@ html {
 
 body {
   margin: 0;
-  background: #fff;
-  color: var(--bg-ink);
+  background: rgb(var(--c-surface));
+  color: rgb(var(--c-ink));
   font-family: var(--font-be-vietnam), 'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.6;
@@ -49,4 +62,22 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Dark theme (back office): toggled by the "dark" class on <html>. */
+.dark {
+  color-scheme: dark;
+  --c-green: 44 143 85;
+  --c-green-deep: 10 31 20;
+  --c-green-mint: 29 58 40;
+  --c-green-soft: 27 43 33;
+  --c-ink: 230 239 233;
+  --c-muted: 159 178 166;
+  --c-line: 42 60 49;
+  --c-surface: 22 36 28;
+  --c-page: 14 24 18;
+  --c-orange-deep: 245 154 91;
+  --c-danger: 242 119 110;
+  --c-focus: 126 220 153;
+  --bg-ink: #e6efe9;
 }

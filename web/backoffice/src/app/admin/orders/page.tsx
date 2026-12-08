@@ -74,7 +74,7 @@ function StatCard({
     >
       <span
         className={cx(
-          'flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/70',
+          'flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface/70',
           style.icon,
         )}
       >
@@ -215,7 +215,7 @@ function OrdersScreen() {
     tab ? adminTabStatuses(tab) : ADMIN_ORDER_TABS.flatMap((x) => adminTabStatuses(x))
   ).filter((s) => s !== 'DRAFT');
   const control =
-    'min-h-tap w-full rounded-control border border-line bg-white px-3 text-[14px] focus:border-green';
+    'min-h-tap w-full rounded-control border border-line bg-surface px-3 text-[14px] focus:border-green';
   const growth =
     summary && summary.created.previous > 0
       ? ((summary.created.current - summary.created.previous) / summary.created.previous) * 100
@@ -328,7 +328,7 @@ function OrdersScreen() {
                 'inline-flex min-h-tap shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[14px] font-bold',
                 active
                   ? 'border-green bg-green text-white'
-                  : 'border-line bg-white text-ink hover:bg-green-soft',
+                  : 'border-line bg-surface text-ink hover:bg-green-soft',
               )}
             >
               <Icon className="h-5 w-5" />
@@ -345,7 +345,7 @@ function OrdersScreen() {
 
       <form
         role="search"
-        className="mt-3 grid grid-cols-1 gap-3 rounded-card border border-line bg-white p-3 sm:grid-cols-2 min-[1280px]:grid-cols-[repeat(2,minmax(0,1fr))_repeat(2,minmax(0,1fr))_minmax(0,1.4fr)_auto]"
+        className="mt-3 grid grid-cols-1 gap-3 rounded-card border border-line bg-surface p-3 sm:grid-cols-2 min-[1280px]:grid-cols-[repeat(2,minmax(0,1fr))_repeat(2,minmax(0,1fr))_minmax(0,1.4fr)_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           submitSearch();
@@ -466,7 +466,7 @@ function OrdersScreen() {
           />
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-card border border-line bg-white shadow-card md:block">
+            <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-card md:block">
               <table className="w-full min-w-[960px] border-collapse text-left text-[13px]">
                 <caption className="sr-only">{t('title')}</caption>
                 <thead className="bg-green-soft text-ink">
@@ -566,7 +566,10 @@ function OrdersScreen() {
 
             <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:hidden">
               {data.items.map((o) => (
-                <li key={o.id} className="rounded-card border border-line bg-white p-3 shadow-card">
+                <li
+                  key={o.id}
+                  className="rounded-card border border-line bg-surface p-3 shadow-card"
+                >
                   <div className="flex items-start gap-3">
                     <Avatar name={o.contact.name} />
                     <div className="min-w-0 flex-1">
@@ -622,7 +625,7 @@ function OrdersScreen() {
                     disabled={page <= 1}
                     onClick={() => setParam({ page: String(page - 1) })}
                     aria-label={te('common.previous')}
-                    className="h-11 w-11 rounded-control border border-line bg-white text-[16px] disabled:opacity-40"
+                    className="h-11 w-11 rounded-control border border-line bg-surface text-[16px] disabled:opacity-40"
                   >
                     ‹
                   </button>
@@ -642,7 +645,7 @@ function OrdersScreen() {
                           'h-11 min-w-11 rounded-control border px-3 text-[13px] font-bold',
                           p === page
                             ? 'border-green bg-green text-white'
-                            : 'border-line bg-white hover:bg-green-mint',
+                            : 'border-line bg-surface hover:bg-green-mint',
                         )}
                       >
                         {p}
@@ -654,7 +657,7 @@ function OrdersScreen() {
                     disabled={page >= pages}
                     onClick={() => setParam({ page: String(page + 1) })}
                     aria-label={te('common.next')}
-                    className="h-11 w-11 rounded-control border border-line bg-white text-[16px] disabled:opacity-40"
+                    className="h-11 w-11 rounded-control border border-line bg-surface text-[16px] disabled:opacity-40"
                   >
                     ›
                   </button>
@@ -667,7 +670,7 @@ function OrdersScreen() {
                     setParam({ limit: e.target.value === '20' ? '' : e.target.value })
                   }
                   aria-label={t('pageSize')}
-                  className="min-h-tap rounded-control border border-line bg-white px-2 text-[13px] text-ink"
+                  className="min-h-tap rounded-control border border-line bg-surface px-2 text-[13px] text-ink"
                 >
                   {PAGE_SIZES.map((s) => (
                     <option key={s} value={s}>

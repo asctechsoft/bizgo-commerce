@@ -31,6 +31,7 @@ import { PrismaService } from '../infra/prisma.service';
 import { CartService } from './cart.service';
 import { InventoryService } from './inventory.service';
 import { OrderEventsService } from './order-events.service';
+import { PromotionsService } from './promotions.service';
 import { QuoteService } from './quote.service';
 import { SettingsService } from './settings.service';
 
@@ -152,6 +153,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly idempotency: IdempotencyService,
     private readonly quotes: QuoteService,
+    private readonly promotions: PromotionsService,
     private readonly inventory: InventoryService,
     private readonly settings: SettingsService,
     private readonly audit: AuditService,
@@ -216,12 +218,14 @@ export class OrdersService {
       items: { variantId: string; quantity: number }[];
       lines: { variantId: string; unitPriceVnd: number | null }[];
       totalVnd: number | null;
+      promoCode?: string | null;
     };
 
     // Re-price and re-validate EVERYTHING inside the transaction (never trust the accepted totals).
     const built = await this.quotes.build(tx, actor.userId, {
       items: snapshot.items,
       addressId: quote.addressId,
+      promoCode: snapshot.promoCode ?? null,
     });
     const r = built.result;
     if (!r.canPlaceOrder) {
@@ -247,6 +251,7 @@ export class OrdersService {
       const fresh = await this.quotes.create(actor.userId, {
         items: snapshot.items,
         addressId: quote.addressId,
+        promoCode: snapshot.promoCode ?? null,
       });
       throw new AppError('PRICE_CHANGED', 'Giá đã thay đổi. Vui lòng xem lại và xác nhận.', [
         { newQuoteId: fresh.quoteId, newQuoteVersion: fresh.version, newTotalVnd: fresh.totalVnd },
@@ -303,7 +308,7 @@ export class OrdersService {
           longitude: address.longitude?.toNumber() ?? null,
         } as Prisma.InputJsonValue,
         subtotalVnd: r.subtotalVnd as bigint,
-        discountVnd: 0n,
+        discountVnd: r.discountVnd,
         shippingFeeVnd: null,
         totalVnd: r.totalVnd as bigint,
         isTest: variants.some((v) => v.isTest),
@@ -350,12 +355,21 @@ export class OrdersService {
         amountVnd: orderRow.totalVnd,
       },
     });
+    if (built.promotion) {
+      await this.promotions.redeem(tx, {
+        promotionId: built.promotion.id,
+        orderId: orderRow.id,
+        userId: actor.userId,
+        discountVnd: built.promotion.discountVnd,
+      });
+    }
     await tx.orderFinancial.create({
       data: {
         orderId: orderRow.id,
-        revenueNetVnd: orderRow.subtotalVnd,
+        revenueNetVnd: orderRow.subtotalVnd - orderRow.discountVnd,
         costSnapshotVnd: costTotal,
-        expectedMarginVnd: costTotal === null ? null : orderRow.subtotalVnd - costTotal,
+        expectedMarginVnd:
+          costTotal === null ? null : orderRow.subtotalVnd - orderRow.discountVnd - costTotal,
       },
     });
     await tx.orderStatusEvent.create({

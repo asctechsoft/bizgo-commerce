@@ -116,7 +116,7 @@ function Shipping() {
               {rows.map((c) => (
                 <li
                   key={c.id}
-                  className={`rounded-card border border-line bg-white p-4 ${c.isActive ? '' : 'opacity-70'}`}
+                  className={`rounded-card border border-line bg-surface p-4 ${c.isActive ? '' : 'opacity-70'}`}
                 >
                   {editId === c.id ? (
                     <form onSubmit={(e) => void save(e, c.id)} noValidate>
@@ -219,7 +219,7 @@ function Shipping() {
           <form
             onSubmit={create}
             noValidate
-            className="rounded-card border border-line bg-white p-4"
+            className="rounded-card border border-line bg-surface p-4"
           >
             <h2 className="mt-0 text-[15px] font-bold">{t('add')}</h2>
             {formError ? <ActionError error={formError} /> : null}

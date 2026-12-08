@@ -10,7 +10,40 @@
     letter-spacing: -0.01em;
   }
   body {
-    background: #f7faf6;
+    background: rgb(var(--c-page));
+  }
+}
+
+/* A page-title row with actions on its right keeps clear of the avatar menu in the top-right corner. */
+.admin-head {
+  padding-right: 3.25rem;
+}
+
+/* Slim, rounded scrollbar for the dark sidebar: faint at rest, clearer on hover. */
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+.nav-scroll:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+}
+/* Browsers without the standard properties (older Safari/Chromium). */
+@supports not (scrollbar-color: auto) {
+  .nav-scroll::-webkit-scrollbar {
+    width: 8px;
+  }
+  .nav-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .nav-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .nav-scroll:hover::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.45);
+    background-clip: content-box;
   }
 }
 
@@ -41,4 +74,50 @@
   body {
     background: #fff !important;
   }
+}
+
+/* Dark theme: pastel one-off colours written as hex in components get dark equivalents here. */
+.dark [class~='bg-[#fff1e6]'],
+.dark [class~='bg-[#fff4d6]'],
+.dark [class~='bg-[#fdecea]'] {
+  background-color: #33261c;
+}
+.dark [class~='bg-[#fbd5d1]'] {
+  background-color: #4a2623;
+}
+.dark [class~='bg-[#eef1ef]'],
+.dark [class~='bg-[#e3f5e8]'],
+.dark [class~='bg-[#e4f5e8]'] {
+  background-color: #1f3328;
+}
+.dark [class*='border-[#'] {
+  border-color: rgb(var(--c-line));
+}
+.dark [class*='from-[#'] {
+  --tw-gradient-from: #1c3024 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(28 48 36 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.dark [class*='to-[#'] {
+  --tw-gradient-to: #16241c var(--tw-gradient-to-position);
+}
+.dark [class~='text-[#2b5aa8]'],
+.dark [class~='text-[#2f6fb5]'] {
+  color: #8db4ee;
+}
+.dark [class~='text-[#6a3fb5]'],
+.dark [class~='text-[#7a5bc4]'] {
+  color: #c1a8f0;
+}
+.dark [class~='text-[#9a6200]'],
+.dark [class~='text-[#c98400]'],
+.dark [class~='text-[#c58a12]'],
+.dark [class~='text-[#7a5a0a]'] {
+  color: #f0c36a;
+}
+.dark [class~='text-[#1c7a38]'] {
+  color: #6fd18f;
+}
+.dark [class~='text-[#7a6666]'] {
+  color: #c9aaaa;
 }

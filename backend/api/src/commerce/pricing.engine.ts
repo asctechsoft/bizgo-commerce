@@ -62,6 +62,9 @@ export interface QuoteLine {
 export interface QuoteResult {
   lines: QuoteLine[];
   subtotalVnd: bigint | null;
+  /** Promotion discount applied by the quote service on top of computeQuote (0 here). */
+  discountVnd: bigint;
+  promoCode: string | null;
   shippingFeeVnd: bigint | null;
   shippingNote: 'MANUAL_QUOTE' | null;
   totalVnd: bigint | null;
@@ -189,6 +192,8 @@ export function computeQuote(
   return {
     lines: out,
     subtotalVnd: subtotal,
+    discountVnd: 0n,
+    promoCode: null,
     shippingFeeVnd: null, // never fabricated: carrier pricing is blocked on D05
     shippingNote: policy.shippingPolicy === 'MANUAL_QUOTE' ? 'MANUAL_QUOTE' : null,
     totalVnd: canPlaceOrder ? subtotal : null,

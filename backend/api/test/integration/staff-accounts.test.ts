@@ -476,3 +476,78 @@ describe('role catalogue', () => {
     }
   });
 });
+
+describe('role-aware session and activity log', () => {
+  const sessionOf = async (auth: string) => {
+    const res = await request(t.server).get('/v1/auth/session').set('Authorization', auth);
+    expect(res.status).toBe(200);
+    return res.body.data as { permissions: string[]; user: { roles: string[] } };
+  };
+
+  it('lists the permissions the person roles grant, and they follow a role change', async () => {
+    const owner = await ownerSession(t);
+    const ownerView = await sessionOf(owner.auth);
+    expect(ownerView.permissions).toEqual(expect.arrayContaining(['user:manage', 'margin:read']));
+    expect([...ownerView.permissions]).toEqual([...ownerView.permissions].sort());
+
+    const s = await createStaff('SALES_CS');
+    // the temporary password is enough to read the session (needed to route to the change screen)
+    const sales = await sessionOf((await t.login(s.email, s.temp, 'ADMIN')).auth);
+    expect(sales.user.roles).toEqual(['SALES_CS']);
+    expect(sales.permissions).toEqual(expect.arrayContaining(['order:read:all', 'pii:read']));
+    for (const denied of ['user:manage', 'role:manage', 'margin:read', 'cost:read', 'audit:read']) {
+      expect(sales.permissions).not.toContain(denied);
+    }
+
+    await request(t.server)
+      .patch(`/v1/admin/users/${s.id}`)
+      .set('Authorization', owner.auth)
+      .send({ roleCode: 'ACCOUNTANT' })
+      .expect(200);
+    const acct = await sessionOf((await t.login(s.email, s.temp, 'ADMIN')).auth);
+    expect(acct.user.roles).toEqual(['ACCOUNTANT']);
+    expect(acct.permissions).toEqual(expect.arrayContaining(['margin:read', 'audit:read']));
+    expect(acct.permissions).not.toContain('user:manage');
+  });
+
+  it('a permission hidden from the menu is still refused by the API', async () => {
+    const s = await createStaff('WAREHOUSE');
+    const w = await t.login(s.email, s.temp, 'ADMIN');
+    const view = await sessionOf(w.auth);
+    expect(view.permissions).not.toContain('order:read:all');
+    // the forced password change comes first for a new account; the API answer for the menu-hidden
+    // routes is a refusal either way, never data
+    const orders = await request(t.server).get('/v1/admin/orders').set('Authorization', w.auth);
+    expect([401, 403]).toContain(orders.status);
+    const users = await request(t.server).get('/v1/admin/users').set('Authorization', w.auth);
+    expect([401, 403]).toContain(users.status);
+  });
+
+  it('filters the audit log by entity type and keeps it permissioned', async () => {
+    const s = await createStaff('SALES_CS', 'Nhật ký');
+    const owner = s.owner;
+    await t.prisma.auditLog.create({
+      data: { action: 'catalog.test_noise', entityType: 'product', entityId: 'x' },
+    });
+
+    const users = await request(t.server)
+      .get('/v1/admin/audit?entityType=user&limit=200')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    const items = users.body.data.items as Array<{ action: string; entityType: string }>;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.entityType === 'user')).toBe(true);
+    expect(items.map((i) => i.action)).toContain('staff.created');
+
+    await request(t.server)
+      .get('/v1/admin/audit?entityType=Bad%20Type!')
+      .set('Authorization', owner.auth)
+      .expect(400);
+
+    const sales = await t.login(s.email, s.temp, 'ADMIN');
+    const denied = await request(t.server)
+      .get('/v1/admin/audit?entityType=user')
+      .set('Authorization', sales.auth);
+    expect([401, 403]).toContain(denied.status);
+  });
+});

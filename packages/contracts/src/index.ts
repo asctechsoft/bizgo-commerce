@@ -126,6 +126,29 @@ export interface SessionSummary {
   mfa: { required: boolean; enrolled: boolean; verified: boolean };
 }
 
+/** What `GET /v1/auth/session` returns: adds the permission codes the person's roles grant (UX only). */
+export interface SessionView extends SessionSummary {
+  permissions: string[];
+}
+
+/** One audit row (who did what to which entity). Needs audit:read. */
+export interface AuditEntry {
+  id: number;
+  occurredAt: string;
+  actorId: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  requestId: string | null;
+  reason: string | null;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  nextBefore: number | null;
+}
+
 /** Back-office staff roles an OWNER can hand out (ADR-0019). */
 export type StaffRoleCode =
   | 'OWNER'
@@ -317,6 +340,9 @@ export interface CheckoutQuote {
     lineTotalVnd: number | null;
   }[];
   subtotalVnd: number | null;
+  /** Promotion discount the server applied (0 when none). */
+  discountVnd: number;
+  promoCode: string | null;
   shippingFeeVnd: number | null;
   shippingNote: 'MANUAL_QUOTE' | null;
   totalVnd: number | null;
@@ -638,6 +664,129 @@ export interface DashboardTopProduct {
   revenueVnd: number;
 }
 
+// ───────────────────────────── Revenue & profit report (read-only) ─────────────────────────────
+
+export type RevenueChannel = 'RETAIL' | 'WHOLESALE';
+
+export interface RevenueSummary {
+  /** Net revenue: subtotal minus discount (shipping fee is pass-through). */
+  revenueVnd: number;
+  orders: number;
+  avgOrderVnd: number;
+  /** null = no cost known, or the caller lacks margin:read. */
+  grossProfitVnd: number | null;
+  marginPct: number | null;
+  /** Orders that have a cost snapshot; profit covers only these. */
+  costedOrders: number;
+}
+
+export interface RevenueDay {
+  /** Vietnamese calendar day, YYYY-MM-DD. */
+  date: string;
+  orders: number;
+  revenueVnd: number;
+  costVnd: number | null;
+  profitVnd: number | null;
+  marginPct: number | null;
+}
+
+export interface RevenueCategory {
+  categoryId: string;
+  name: string;
+  revenueVnd: number;
+}
+
+export interface RevenueTopProduct {
+  productId: string;
+  name: string;
+  revenueVnd: number;
+  profitVnd: number | null;
+  marginPct: number | null;
+}
+
+export interface RevenueReport {
+  from: string;
+  to: string;
+  days: number;
+  channel: RevenueChannel | null;
+  /** false = caller lacks margin:read, every cost/profit/margin field is null. */
+  profitVisible: boolean;
+  current: RevenueSummary;
+  /** Window of the same length right before `from`. */
+  previous: RevenueSummary;
+  series: RevenueDay[];
+  byCategory: RevenueCategory[];
+  topProducts: RevenueTopProduct[];
+  deductions: {
+    costOfGoodsVnd: number | null;
+    discountVnd: number;
+    returnsVnd: number;
+    returnedOrders: number;
+  };
+}
+
+export interface RevenueReportQuery {
+  from?: string;
+  to?: string;
+  channel?: RevenueChannel;
+}
+
+export type WholesaleRuleState = 'LIVE' | 'SCHEDULED' | 'ENDED';
+
+export interface WholesalePrice {
+  id: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  packLabel: string;
+  minQty: number;
+  unitPriceVnd: number;
+  /** Retail price in force at this quantity; null = no retail price. */
+  retailPriceVnd: number | null;
+  validFrom: string;
+  validTo: string | null;
+  state: WholesaleRuleState;
+}
+
+export interface WholesalePricesQuery {
+  q?: string;
+  state?: WholesaleRuleState;
+  limit?: number;
+}
+
+export type PromotionState = 'LIVE' | 'SCHEDULED' | 'ENDED' | 'PAUSED' | 'EXHAUSTED';
+
+export interface Promotion {
+  id: string;
+  code: string;
+  name: string;
+  type: 'PERCENT' | 'FIXED';
+  value: number;
+  minSubtotalVnd: number | null;
+  maxDiscountVnd: number | null;
+  usageLimit: number | null;
+  usedCount: number;
+  perUserLimit: number;
+  validFrom: string;
+  validTo: string | null;
+  state: PromotionState;
+  /** Sum of the discounts given through this code. */
+  discountedVnd: number;
+}
+
+export interface PromotionInput {
+  code: string;
+  name: string;
+  type: 'PERCENT' | 'FIXED';
+  value: number;
+  minSubtotalVnd?: number;
+  maxDiscountVnd?: number;
+  usageLimit?: number;
+  perUserLimit?: number;
+  validFrom?: string;
+  validTo?: string;
+}
+
 export type AdminOrderAction =
   | 'confirm'
   | 'hold'
@@ -739,6 +888,28 @@ export interface AdminInquiry {
   topic: string | null;
   message: string | null;
   createdAt: string;
+  updatedAt: string;
+  /** Last staff member who changed the status; null = untouched. */
+  handledByName: string | null;
+}
+
+export interface InquiriesQuery {
+  kind?: InquiryKind;
+  status?: InquiryStatus;
+  search?: string;
+  /** YYYY-MM-DD, Vietnam time */
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface InquiriesSummary {
+  NEW: number;
+  IN_PROGRESS: number;
+  DONE: number;
+  SPAM: number;
+  total: number;
 }
 
 export interface ClientOptions {
@@ -887,7 +1058,7 @@ export function createApiClient(opts: ClientOptions) {
       firebase: async (b: { idToken: string; acceptTerms?: boolean }) =>
         (await request<LoginResponse>('POST', '/v1/auth/firebase', b)).data,
       logout: async () => (await request<{ loggedOut: true }>('POST', '/v1/auth/logout')).data,
-      session: async () => (await request<SessionSummary>('GET', '/v1/auth/session')).data,
+      session: async () => (await request<SessionView>('GET', '/v1/auth/session')).data,
       forgotPassword: async (b: { identity: string }) =>
         (await request<{ accepted: true }>('POST', '/v1/auth/password/forgot', b)).data,
       resetPassword: async (b: { token: string; newPassword: string }) =>
@@ -924,8 +1095,11 @@ export function createApiClient(opts: ClientOptions) {
         (await request<Cart>('DELETE', `/v1/cart/items/${itemId}`)).data,
     },
     checkout: {
-      quote: async (b: { addressId?: string; items?: { variantId: string; quantity: number }[] }) =>
-        (await request<CheckoutQuote>('POST', '/v1/checkout/quote', b)).data,
+      quote: async (b: {
+        addressId?: string;
+        items?: { variantId: string; quantity: number }[];
+        promoCode?: string;
+      }) => (await request<CheckoutQuote>('POST', '/v1/checkout/quote', b)).data,
       /** `idempotencyKey` must be generated ONCE per user attempt and reused on retries. */
       placeOrder: async (
         b: {
@@ -984,6 +1158,8 @@ export function createApiClient(opts: ClientOptions) {
       },
     },
     admin: {
+      audit: async (q: { entityType?: string; before?: number; limit?: number } = {}) =>
+        (await request<AuditPage>('GET', `/v1/admin/audit${buildQuery({ ...q })}`)).data,
       staff: {
         list: async () => (await request<StaffUser[]>('GET', '/v1/admin/users')).data,
         roles: async () => (await request<StaffRoleInfo[]>('GET', '/v1/admin/roles')).data,
@@ -1021,6 +1197,11 @@ export function createApiClient(opts: ClientOptions) {
             )
           ).data,
       },
+      revenue: {
+        report: async (q: RevenueReportQuery = {}) =>
+          (await request<RevenueReport>('GET', `/v1/admin/revenue/report${buildQuery({ ...q })}`))
+            .data,
+      },
       customers: {
         list: async (q: CustomersQuery = {}) =>
           page(
@@ -1028,6 +1209,14 @@ export function createApiClient(opts: ClientOptions) {
           ),
         summary: async () =>
           (await request<CustomerSummary>('GET', '/v1/admin/customers/summary')).data,
+        setWholesale: async (id: string, b: { enabled: boolean; reason?: string }) =>
+          (
+            await request<{ id: string; customerType: CustomerType }>(
+              'POST',
+              `/v1/admin/customers/${id}/wholesale`,
+              b,
+            )
+          ).data,
         get: async (id: string) =>
           (await request<CustomerDetail>('GET', `/v1/admin/customers/${id}`)).data,
       },
@@ -1108,9 +1297,15 @@ export function createApiClient(opts: ClientOptions) {
           (await request<AdminArticle>('POST', `/v1/admin/articles/${id}/archive`)).data,
       },
       inquiries: {
-        list: async (
-          q: { kind?: InquiryKind; status?: InquiryStatus; page?: number; limit?: number } = {},
-        ) => page(await request<AdminInquiry[]>('GET', `/v1/admin/inquiries${buildQuery(q)}`)),
+        list: async (q: InquiriesQuery = {}) =>
+          page(await request<AdminInquiry[]>('GET', `/v1/admin/inquiries${buildQuery({ ...q })}`)),
+        summary: async (q: Omit<InquiriesQuery, 'status' | 'page' | 'limit'> = {}) =>
+          (
+            await request<InquiriesSummary>(
+              'GET',
+              `/v1/admin/inquiries/summary${buildQuery({ ...q })}`,
+            )
+          ).data,
         setStatus: async (id: string, status: InquiryStatus) =>
           (
             await request<{ id: string; status: InquiryStatus }>(
@@ -1123,6 +1318,33 @@ export function createApiClient(opts: ClientOptions) {
       siteInfo: {
         update: async (b: Partial<SiteInfo>) =>
           (await request<SiteInfo>('PUT', '/v1/admin/site/info', b)).data,
+      },
+      promotions: {
+        list: async (q: { q?: string; state?: PromotionState; limit?: number } = {}) =>
+          (
+            await request<{
+              items: Promotion[];
+              total: number;
+              counts: Record<PromotionState, number>;
+            }>('GET', `/v1/admin/promotions${buildQuery({ ...q })}`)
+          ).data,
+        create: async (b: PromotionInput) =>
+          (await request<Promotion>('POST', '/v1/admin/promotions', b)).data,
+        act: async (id: string, action: 'pause' | 'resume' | 'end') =>
+          (await request<Promotion>('POST', `/v1/admin/promotions/${id}/${action}`)).data,
+      },
+      wholesale: {
+        list: async (q: WholesalePricesQuery = {}) =>
+          (
+            await request<{ items: WholesalePrice[]; total: number }>(
+              'GET',
+              `/v1/admin/wholesale-prices${buildQuery({ ...q })}`,
+            )
+          ).data,
+        set: async (b: { variantId: string; minQty: number; unitPriceVnd: number }) =>
+          (await request<{ id: string }>('POST', '/v1/admin/wholesale-prices', b)).data,
+        end: async (id: string) =>
+          (await request<{ id: string }>('POST', `/v1/admin/wholesale-prices/${id}/end`)).data,
       },
       variants: {
         list: async (productId: string) =>

@@ -249,3 +249,59 @@ describe('inquiries: public lead forms', () => {
     ).toBe(1);
   });
 });
+
+describe('inquiries: staff search, dates, summary and handler', () => {
+  it('filters by text and day, counts per status, and shows who handled a request', async () => {
+    const mk = (fullName: string, message: string) =>
+      request(t.server)
+        .post('/v1/inquiries')
+        .send({
+          kind: 'QUOTE',
+          fullName,
+          phone: '0987654321',
+          email: `lead${fullName.length}@example.test`,
+          message,
+          consent: true,
+        })
+        .expect(202);
+    await mk('Lê Văn Tìm', 'Cần giá sỉ bột báng zzfind');
+    await mk('Phạm Thu Khác', 'Hỏi về giao hàng');
+
+    const search = await request(t.server)
+      .get('/v1/admin/inquiries?kind=QUOTE&search=zzfind')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    expect(search.body.data).toHaveLength(1);
+    expect(search.body.data[0].fullName).toBe('Lê Văn Tìm');
+    expect(search.body.data[0].handledByName).toBeNull();
+
+    // day filter uses Vietnam calendar days: a future-only window finds nothing
+    const future = await request(t.server)
+      .get('/v1/admin/inquiries?kind=QUOTE&from=2999-01-01')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    expect(future.body.data).toHaveLength(0);
+    await request(t.server)
+      .get('/v1/admin/inquiries?from=not-a-date')
+      .set('Authorization', owner.auth)
+      .expect(400);
+
+    const id = search.body.data[0].id as string;
+    await request(t.server)
+      .post(`/v1/admin/inquiries/${id}/status`)
+      .set('Authorization', owner.auth)
+      .send({ status: 'IN_PROGRESS' })
+      .expect(200);
+    const after = await request(t.server)
+      .get('/v1/admin/inquiries?search=zzfind')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    expect(after.body.data[0].handledByName).toBeTruthy();
+
+    const sum = await request(t.server)
+      .get('/v1/admin/inquiries/summary?kind=QUOTE&search=zzfind')
+      .set('Authorization', owner.auth)
+      .expect(200);
+    expect(sum.body.data).toMatchObject({ NEW: 0, IN_PROGRESS: 1, DONE: 0, SPAM: 0, total: 1 });
+  });
+});

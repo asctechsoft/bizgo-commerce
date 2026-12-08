@@ -1,6 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { CUSTOMER_TABS, CUSTOMER_TYPES } from './customers.service';
 
 const int = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
@@ -38,4 +38,15 @@ export class CustomersQueryDto {
   @IsOptional()
   @IsIn(['newest', 'oldest'])
   sort?: string;
+}
+
+export class WholesaleToggleDto {
+  @ApiProperty({ description: 'true = mark as wholesale customer, false = back to retail' })
+  @IsBoolean()
+  enabled!: boolean;
+  @ApiPropertyOptional({ description: 'Why (recorded in the audit trail)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
 }

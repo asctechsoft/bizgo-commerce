@@ -572,7 +572,7 @@ function Detail() {
                           id="cancel-reason"
                           value={cancelReason}
                           onChange={(e) => setCancelReason(e.target.value)}
-                          className="min-h-tap w-full rounded-control border border-line bg-white px-2"
+                          className="min-h-tap w-full rounded-control border border-line bg-surface px-2"
                         >
                           {[
                             'OUT_OF_STOCK',

@@ -180,6 +180,19 @@ export class AdminInquiriesQueryDto extends PageDto {
   @IsOptional()
   @IsIn(INQUIRY_STATUSES as unknown as string[])
   status?: (typeof INQUIRY_STATUSES)[number];
+  @ApiPropertyOptional({ description: 'Name, email, phone or message text' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+  @ApiPropertyOptional({ description: 'First day, YYYY-MM-DD (Vietnam time)' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from?: string;
+  @ApiPropertyOptional({ description: 'Last day inclusive, YYYY-MM-DD (Vietnam time)' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to?: string;
 }
 
 export class InquiryStatusDto {

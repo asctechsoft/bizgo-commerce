@@ -9,13 +9,20 @@ module.exports = {
     },
     extend: {
       colors: {
-        green: { DEFAULT: '#176a3a', deep: '#104b2a', mint: '#e9f7ed', soft: '#f5f8f4' },
-        ink: '#1c2c24',
-        muted: '#5f6f66',
-        line: '#e3ebe4',
-        orange: { DEFAULT: '#f67829', deep: '#c9560f' },
-        danger: '#b3261e',
-        focus: '#7edc99',
+        // Channels live in tokens.css (:root = light, .dark = dark) so one class works in both themes.
+        green: {
+          DEFAULT: 'rgb(var(--c-green) / <alpha-value>)',
+          deep: 'rgb(var(--c-green-deep) / <alpha-value>)',
+          mint: 'rgb(var(--c-green-mint) / <alpha-value>)',
+          soft: 'rgb(var(--c-green-soft) / <alpha-value>)',
+        },
+        ink: 'rgb(var(--c-ink) / <alpha-value>)',
+        muted: 'rgb(var(--c-muted) / <alpha-value>)',
+        line: 'rgb(var(--c-line) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface) / <alpha-value>)',
+        orange: { DEFAULT: '#f67829', deep: 'rgb(var(--c-orange-deep) / <alpha-value>)' },
+        danger: 'rgb(var(--c-danger) / <alpha-value>)',
+        focus: 'rgb(var(--c-focus) / <alpha-value>)',
       },
       borderRadius: { card: '18px', control: '11px' },
       boxShadow: { card: '0 12px 40px #184b2c12' },

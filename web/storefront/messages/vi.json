@@ -327,7 +327,11 @@
     "quoteLoading": "Đang tính tổng tiền…",
     "emptyCart": "Giỏ hàng trống, không có gì để thanh toán.",
     "step1": "1. Địa chỉ nhận hàng",
-    "step2": "2. Phương thức thanh toán"
+    "step2": "2. Phương thức thanh toán",
+    "discount": "Giảm giá ({code})",
+    "promoLabel": "Mã khuyến mại",
+    "promoApply": "Áp dụng",
+    "promoRemove": "Bỏ mã"
   },
   "address": {
     "title": "Địa chỉ giao hàng",

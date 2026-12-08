@@ -81,7 +81,7 @@ function Inbox() {
             type="button"
             aria-pressed={filter === s}
             onClick={() => setFilter(s)}
-            className={`min-h-[40px] rounded-full border px-4 text-[12px] font-semibold ${filter === s ? 'border-green bg-green text-white' : 'border-line bg-white'}`}
+            className={`min-h-[40px] rounded-full border px-4 text-[12px] font-semibold ${filter === s ? 'border-green bg-green text-white' : 'border-line bg-surface'}`}
           >
             {s ? t(`statuses.${s}`) : t('filterAll')}
           </button>
@@ -105,7 +105,7 @@ function Inbox() {
                   type="button"
                   onClick={() => setSelected(r)}
                   aria-current={selected?.id === r.id}
-                  className={`w-full rounded-card border p-3 text-left text-[13px] ${selected?.id === r.id ? 'border-green bg-green-mint' : 'border-line bg-white hover:bg-green-soft'}`}
+                  className={`w-full rounded-card border p-3 text-left text-[13px] ${selected?.id === r.id ? 'border-green bg-green-mint' : 'border-line bg-surface hover:bg-green-soft'}`}
                 >
                   <span className="flex items-center justify-between gap-2">
                     <b>
@@ -134,7 +134,7 @@ function Inbox() {
 
           {selected ? (
             <section
-              className="rounded-card border border-line bg-white p-4 text-[13px]"
+              className="rounded-card border border-line bg-surface p-4 text-[13px]"
               aria-label={selected.orderNumber}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">

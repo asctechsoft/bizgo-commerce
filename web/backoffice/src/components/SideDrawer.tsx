@@ -72,7 +72,7 @@ export function SideDrawer({
         aria-labelledby="sd-title"
         data-print-area
         onKeyDown={onKeyDown}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-white shadow-[-12px_0_40px_#10241826]"
+        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col bg-surface shadow-[-12px_0_40px_#10241826]"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 id="sd-title" className="m-0 text-xl font-extrabold">

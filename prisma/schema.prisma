@@ -978,3 +978,50 @@ model Inquiry {
   @@index([email])
   @@map("inquiries")
 }
+
+enum PromotionType {
+  PERCENT
+  FIXED
+}
+
+/// Discount code managed by staff (M010). The server applies it to a checkout quote and re-checks it when the
+/// order is placed. No code or value is seeded: every figure is entered by the owner (D04).
+model Promotion {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Upper-case, unique; what the customer types.
+  code           String        @unique
+  name           String
+  type           PromotionType
+  /// PERCENT: whole percent 1-100. FIXED: amount in VND.
+  value          BigInt
+  minSubtotalVnd BigInt?       @map("min_subtotal_vnd")
+  /// Upper bound of the discount of one order (mainly for PERCENT).
+  maxDiscountVnd BigInt?       @map("max_discount_vnd")
+  usageLimit     Int?          @map("usage_limit")
+  usedCount      Int           @default(0) @map("used_count")
+  perUserLimit   Int           @default(1) @map("per_user_limit")
+  validFrom      DateTime      @map("valid_from") @db.Timestamptz(6)
+  validTo        DateTime?     @map("valid_to") @db.Timestamptz(6)
+  isActive       Boolean       @default(true) @map("is_active")
+  createdBy      String?       @map("created_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  redemptions PromotionRedemption[]
+
+  @@map("promotions")
+}
+
+model PromotionRedemption {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  promotionId String   @map("promotion_id") @db.Uuid
+  orderId     String   @unique @map("order_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  discountVnd BigInt   @map("discount_vnd")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Restrict)
+
+  @@index([promotionId, userId])
+  @@map("promotion_redemptions")
+}

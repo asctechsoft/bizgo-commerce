@@ -140,6 +140,12 @@ export class AdminContentController {
     return this.content.inquiriesList(q);
   }
 
+  @Get('inquiries/summary')
+  @RequirePermissions('support:handle')
+  inquiriesSummary(@Query() q: AdminInquiriesQueryDto) {
+    return this.content.inquiriesSummary(q);
+  }
+
   @Post('inquiries/:id/status')
   @HttpCode(200)
   @RequirePermissions('support:handle')

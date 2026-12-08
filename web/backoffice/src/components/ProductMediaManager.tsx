@@ -118,7 +118,7 @@ export function ProductMediaManager({
           <li
             key={m.id}
             className={cx(
-              'min-w-0 rounded-card border bg-white p-3',
+              'min-w-0 rounded-card border bg-surface p-3',
               i === 0 ? 'border-green shadow-card' : 'border-line',
             )}
           >

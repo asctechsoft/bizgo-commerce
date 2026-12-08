@@ -21,7 +21,7 @@ const COVER_PRESETS = [
   '/blog/post_mung_beans.png',
 ];
 const TEXTAREA =
-  'w-full rounded-control border border-line bg-white px-3 py-2 text-[14px] text-ink placeholder:text-muted aria-[invalid=true]:border-danger';
+  'w-full rounded-control border border-line bg-surface px-3 py-2 text-[14px] text-ink placeholder:text-muted aria-[invalid=true]:border-danger';
 
 interface Draft {
   title: string;
@@ -142,7 +142,7 @@ function Manager() {
 
   return (
     <AdminShell>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="admin-head flex flex-wrap items-center justify-between gap-3">
         <h1 className="m-0 text-2xl font-extrabold">{t('title')}</h1>
         <Button onClick={() => open('new')}>{t('new')}</Button>
       </div>
@@ -154,7 +154,7 @@ function Manager() {
             type="button"
             aria-pressed={filter === s}
             onClick={() => setFilter(s)}
-            className={`min-h-[40px] rounded-full border px-4 text-[12px] font-semibold ${filter === s ? 'border-green bg-green text-white' : 'border-line bg-white'}`}
+            className={`min-h-[40px] rounded-full border px-4 text-[12px] font-semibold ${filter === s ? 'border-green bg-green text-white' : 'border-line bg-surface'}`}
           >
             {s ? t(`statuses.${s}`) : t('all')}
           </button>
@@ -174,7 +174,7 @@ function Manager() {
                   type="button"
                   onClick={() => open(a)}
                   aria-current={current?.id === a.id}
-                  className={`w-full rounded-card border p-3 text-left text-[13px] ${current?.id === a.id ? 'border-green bg-green-mint' : 'border-line bg-white hover:bg-green-soft'}`}
+                  className={`w-full rounded-card border p-3 text-left text-[13px] ${current?.id === a.id ? 'border-green bg-green-mint' : 'border-line bg-surface hover:bg-green-soft'}`}
                 >
                   <span className="flex items-center justify-between gap-2">
                     <b className="truncate">{a.title}</b>
@@ -195,7 +195,7 @@ function Manager() {
           <form
             onSubmit={save}
             noValidate
-            className="rounded-card border border-line bg-white p-4"
+            className="rounded-card border border-line bg-surface p-4"
             aria-label={isNew ? t('new') : (current?.title ?? '')}
           >
             {error ? (

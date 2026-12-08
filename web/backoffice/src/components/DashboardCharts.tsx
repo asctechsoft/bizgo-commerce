@@ -49,7 +49,7 @@ export function Panel({
   return (
     <section
       aria-labelledby={id}
-      className={`min-w-0 rounded-card border border-line bg-white p-4 ${className}`}
+      className={`min-w-0 rounded-card border border-line bg-surface p-4 ${className}`}
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id={id} className="m-0 flex items-center gap-2 text-base font-extrabold">
@@ -153,7 +153,7 @@ export function SalesChart({ sales, label }: { sales: DashboardSales; label: str
             cx={p.x}
             cy={p.y}
             r="3.5"
-            fill="#fff"
+            fill="rgb(var(--c-surface))"
             stroke="#1b9a45"
             strokeWidth="2"
           >
@@ -183,7 +183,7 @@ export function SalesChart({ sales, label }: { sales: DashboardSales; label: str
               textAnchor="middle"
               fontSize="11.5"
               fontWeight="700"
-              fill="#fff"
+              fill="rgb(var(--c-surface))"
             >
               {bubbleText}
             </text>
@@ -245,7 +245,7 @@ export function SalesPanel({
             id="sales-range"
             value={days}
             onChange={(e) => onDays(Number(e.target.value))}
-            className="min-h-[36px] rounded-full border border-line bg-white px-3 text-[13px] font-semibold"
+            className="min-h-[36px] rounded-full border border-line bg-surface px-3 text-[13px] font-semibold"
           >
             {[7, 14, 30].map((d) => (
               <option key={d} value={d}>

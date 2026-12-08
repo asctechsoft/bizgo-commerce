@@ -5,9 +5,12 @@ import { PrismaService } from '../infra/prisma.service';
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async audit(before: number | undefined, limit: number) {
+  async audit(before: number | undefined, limit: number, entityType?: string) {
     const rows = await this.prisma.auditLog.findMany({
-      where: before ? { id: { lt: BigInt(before) } } : {},
+      where: {
+        ...(before ? { id: { lt: BigInt(before) } } : {}),
+        ...(entityType ? { entityType } : {}),
+      },
       orderBy: { id: 'desc' },
       take: limit,
     });

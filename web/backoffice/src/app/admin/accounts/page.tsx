@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   ApiError,
@@ -10,28 +10,30 @@ import {
   type StaffRoleInfo,
   type StaffUser,
 } from '@bizgo/contracts';
-import { Badge, Button, EmptyState, Field, Loader, SelectInput, TextInput } from '@bizgo/ui-web';
+import { Button, EmptyState, Field, Loader, SelectInput, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { dateTimeText } from '@/lib/format';
+import {
+  AuditPanel,
+  Kpis,
+  PermissionGroups,
+  ROLE_ORDER,
+  RolesPanel,
+  StaffTable,
+  WideModal,
+} from '@/components/accounts/AccountsParts';
 import { useNotify } from '@/lib/use-notify';
 
 type Dialog =
   | { kind: 'create' }
   | { kind: 'edit'; user: StaffUser }
   | { kind: 'lock' | 'unlock' | 'reset'; user: StaffUser }
-  | { kind: 'secret'; name: string; email: string; password: string };
+  | { kind: 'secret'; name: string; email: string; password: string; realm: string };
 
-const ROLE_ORDER: StaffRoleCode[] = [
-  'OWNER',
-  'SALES_CS',
-  'ACCOUNTANT',
-  'WAREHOUSE',
-  'FACTORY_MANAGER',
-  'FACTORY_STAFF',
-];
+type Tab = 'staff' | 'roles' | 'audit';
+const TABS: Tab[] = ['staff', 'roles', 'audit'];
 
 function Accounts() {
   const t = useTranslations('accounts');
@@ -44,7 +46,10 @@ function Accounts() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
-  // create / edit form
+  const [tab, setTab] = useState<Tab>('staff');
+  const [q, setQ] = useState('');
+  const [fRole, setFRole] = useState('');
+  const [fStatus, setFStatus] = useState('');
   const [form, setForm] = useState({
     email: '',
     displayName: '',
@@ -68,6 +73,19 @@ function Accounts() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const shown = useMemo(() => {
+    if (!rows) return null;
+    const needle = q.trim().toLocaleLowerCase('vi');
+    return rows.filter(
+      (u) =>
+        (!fRole || u.role === fRole) &&
+        (!fStatus || u.status === fStatus) &&
+        (!needle ||
+          u.displayName.toLocaleLowerCase('vi').includes(needle) ||
+          (u.email ?? '').toLocaleLowerCase('vi').includes(needle)),
+    );
+  }, [rows, q, fRole, fStatus]);
 
   function close() {
     setDialog(null);
@@ -118,6 +136,8 @@ function Accounts() {
     return Object.keys(errs).length === 0;
   }
 
+  const realmOf = (code: string) => roles.find((r) => r.code === code)?.realm ?? 'ADMIN';
+
   function confirm() {
     if (!dialog) return;
     if (dialog.kind === 'create') {
@@ -134,6 +154,7 @@ function Accounts() {
           name: r.user.displayName,
           email: r.user.email ?? form.email.trim(),
           password: r.temporaryPassword,
+          realm: realmOf(form.roleCode),
         };
       });
     } else if (dialog.kind === 'edit') {
@@ -165,6 +186,7 @@ function Accounts() {
           name: u.displayName,
           email: u.email ?? '',
           password: r.temporaryPassword,
+          realm: realmOf(u.role ?? ''),
         };
       });
     } else {
@@ -183,18 +205,40 @@ function Accounts() {
     );
   }
 
-  const roleInfo = (code: string | null) => roles.find((r) => r.code === code);
-  const toneOfStatus = (s: string) =>
-    s === 'ACTIVE' ? 'green' : s === 'SUSPENDED' ? 'danger' : 'neutral';
+  const picked = roles.find((r) => r.code === form.roleCode);
+  const filtered = !!(q.trim() || fRole || fStatus);
 
   return (
     <AdminShell>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="admin-head flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="m-0 text-2xl font-extrabold">{t('title')}</h1>
           <p className="m-0 mt-1 text-[13px] text-muted">{t('subtitle')}</p>
         </div>
         <Button onClick={openCreate}>{t('add')}</Button>
+      </div>
+
+      <Kpis rows={rows} />
+
+      <div
+        role="tablist"
+        aria-label={t('tabs.aria')}
+        className="mt-5 flex gap-1 overflow-x-auto border-b border-line"
+      >
+        {TABS.map((k) => (
+          <button
+            key={k}
+            role="tab"
+            type="button"
+            id={`tab-${k}`}
+            aria-selected={tab === k}
+            aria-controls={`panel-${k}`}
+            onClick={() => setTab(k)}
+            className={`min-h-tap whitespace-nowrap border-b-2 px-4 text-[14px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${tab === k ? 'border-green text-green' : 'border-transparent text-muted hover:text-ink'}`}
+          >
+            {t(`tabs.${k}`)}
+          </button>
+        ))}
       </div>
 
       {error ? (
@@ -203,166 +247,171 @@ function Accounts() {
         </div>
       ) : null}
       {!rows && !error ? <Loader variant="section" /> : null}
-      {rows && rows.length === 0 ? (
-        <div className="mt-4">
-          <EmptyState title={t('empty')} />
-        </div>
-      ) : null}
 
-      <ul className="m-0 mt-4 grid list-none gap-3 p-0">
-        {rows?.map((u) => {
-          const self = u.id === session.user.id;
-          const info = roleInfo(u.role);
-          return (
-            <li key={u.id} className="rounded-card border border-line bg-white p-4 text-[13px]">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="m-0 flex flex-wrap items-center gap-2 text-[15px] font-extrabold">
-                    <span className="break-words">{u.displayName}</span>
-                    {self ? <Badge tone="neutral">{t('you')}</Badge> : null}
-                  </p>
-                  <p className="m-0 mt-0.5 break-all text-muted">{u.email ?? t('noEmail')}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Badge tone="green">{u.role ? tr(u.role) : '—'}</Badge>
-                  <Badge tone={toneOfStatus(u.status)}>{t(`status.${u.status}`)}</Badge>
-                  {u.mustChangePassword ? <Badge tone="orange">{t('mustChange')}</Badge> : null}
-                  {info?.mfaRequired ? (
-                    <Badge tone={u.mfaEnrolled ? 'green' : 'orange'}>
-                      {u.mfaEnrolled ? t('mfaOn') : t('mfaPending')}
-                    </Badge>
-                  ) : null}
-                </div>
-              </div>
-              <p className="m-0 mt-2 text-[12px] text-muted">
-                {t('lastLogin')}: {u.lastLoginAt ? dateTimeText(u.lastLoginAt) : t('never')}
-                {info ? ` · ${t(`realm.${info.realm}`)}` : ''}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="ghost" disabled={self} onClick={() => openEdit(u)}>
-                  {t('edit')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={self || u.status !== 'ACTIVE'}
-                  onClick={() => setDialog({ kind: 'reset', user: u })}
-                >
-                  {t('resetPassword')}
-                </Button>
-                {u.status === 'SUSPENDED' ? (
-                  <Button variant="ghost" onClick={() => setDialog({ kind: 'unlock', user: u })}>
-                    {t('unlock')}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    disabled={self || u.status !== 'ACTIVE'}
-                    onClick={() => setDialog({ kind: 'lock', user: u })}
-                  >
-                    {t('lock')}
-                  </Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      {roles.length ? (
-        <section className="mt-6" aria-labelledby="roles-h">
-          <h2 id="roles-h" className="m-0 text-lg font-extrabold">
-            {t('rolesTitle')}
-          </h2>
-          <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-2">
-            {ROLE_ORDER.map((code) => {
-              const r = roleInfo(code);
-              if (!r) return null;
-              return (
-                <li key={code} className="rounded-card border border-line bg-white p-4 text-[13px]">
-                  <p className="m-0 flex flex-wrap items-center gap-2 font-extrabold">
-                    {tr(code)}
-                    <Badge tone="neutral">{t(`realm.${r.realm}`)}</Badge>
-                    {r.mfaRequired ? <Badge tone="orange">{t('mfaRequired')}</Badge> : null}
-                  </p>
-                  <p className="m-0 mt-1 text-muted">{t(`roleText.${code}`)}</p>
-                  <p className="m-0 mt-1 text-[11px] text-muted">
-                    {t('permissionCount', { n: r.permissions.length })}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {dialog && (dialog.kind === 'create' || dialog.kind === 'edit') ? (
-        <ConfirmDialog
-          title={dialog.kind === 'create' ? t('createTitle') : t('editTitle')}
-          confirmLabel={dialog.kind === 'create' ? t('createSubmit') : t('save')}
-          cancelLabel={t('cancel')}
-          busy={busy}
-          onConfirm={confirm}
-          onCancel={close}
-        >
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              confirm();
-            }}
-          >
-            {dialog.kind === 'create' ? (
-              <Field id="st-email" label={t('email')} error={formErrors.email}>
-                {(a) => (
-                  <TextInput
-                    {...a}
-                    type="email"
-                    value={form.email}
-                    autoComplete="off"
-                    maxLength={254}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  />
-                )}
-              </Field>
-            ) : (
-              <p className="mb-3 mt-0 break-all text-muted">{dialog.user.email}</p>
-            )}
-            <Field id="st-name" label={t('name')} error={formErrors.displayName}>
+      {rows && tab === 'staff' ? (
+        <section role="tabpanel" id="panel-staff" aria-labelledby="tab-staff">
+          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_200px]">
+            <Field id="f-q" label={t('search')}>
               {(a) => (
                 <TextInput
                   {...a}
-                  value={form.displayName}
+                  type="search"
+                  value={q}
                   maxLength={100}
-                  onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+                  onChange={(e) => setQ(e.target.value)}
                 />
               )}
             </Field>
-            <Field id="st-role" label={t('role')} hint={t(`roleText.${form.roleCode}`)}>
+            <Field id="f-role" label={t('filterRole')}>
               {(a) => (
-                <SelectInput
-                  {...a}
-                  value={form.roleCode}
-                  onChange={(e) => setForm({ ...form, roleCode: e.target.value as StaffRoleCode })}
-                >
-                  {ROLE_ORDER.map((code) => (
-                    <option key={code} value={code}>
-                      {tr(code)}
+                <SelectInput {...a} value={fRole} onChange={(e) => setFRole(e.target.value)}>
+                  <option value="">{t('all')}</option>
+                  {ROLE_ORDER.map((c) => (
+                    <option key={c} value={c}>
+                      {tr(c)}
                     </option>
                   ))}
                 </SelectInput>
               )}
             </Field>
-            {dialog.kind === 'edit' && form.roleCode !== dialog.user.role ? (
-              <p className="m-0 mb-2 text-[12px] font-semibold text-orange-deep">
-                {t('roleChangeWarning')}
+            <Field id="f-status" label={t('filterStatus')}>
+              {(a) => (
+                <SelectInput {...a} value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+                  <option value="">{t('all')}</option>
+                  {['ACTIVE', 'SUSPENDED', 'PENDING_VERIFICATION'].map((s) => (
+                    <option key={s} value={s}>
+                      {t(`status.${s}`)}
+                    </option>
+                  ))}
+                </SelectInput>
+              )}
+            </Field>
+          </div>
+          {rows.length === 0 ? (
+            <div className="mt-4">
+              <EmptyState title={t('empty')} />
+            </div>
+          ) : shown && shown.length === 0 ? (
+            <div className="mt-4">
+              <EmptyState title={t('noMatch')} />
+            </div>
+          ) : shown ? (
+            <div className="mt-3">
+              <StaffTable
+                rows={shown}
+                roles={roles}
+                selfId={session.user.id}
+                onEdit={openEdit}
+                onReset={(user) => setDialog({ kind: 'reset', user })}
+                onLock={(user) => setDialog({ kind: 'lock', user })}
+                onUnlock={(user) => setDialog({ kind: 'unlock', user })}
+              />
+              <p className="m-0 mt-2 text-[12px] text-muted" aria-live="polite">
+                {filtered ? t('showing', { n: shown.length, total: rows.length }) : null}
               </p>
-            ) : null}
-            {dialog.kind === 'create' ? (
-              <p className="m-0 text-[12px] text-muted">{t('createHint')}</p>
-            ) : null}
-            {actionError ? <ActionError error={actionError} onRetry={confirm} /> : null}
-          </form>
-        </ConfirmDialog>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {rows && tab === 'roles' ? (
+        <section role="tabpanel" id="panel-roles" aria-labelledby="tab-roles">
+          <RolesPanel roles={roles} rows={rows} />
+        </section>
+      ) : null}
+
+      {rows && tab === 'audit' ? (
+        <section role="tabpanel" id="panel-audit" aria-labelledby="tab-audit">
+          <AuditPanel rows={rows} />
+        </section>
+      ) : null}
+
+      {dialog && (dialog.kind === 'create' || dialog.kind === 'edit') ? (
+        <WideModal
+          title={dialog.kind === 'create' ? t('createTitle') : t('editTitle')}
+          lead={dialog.kind === 'create' ? t('modalCreateLead') : t('modalEditLead')}
+          confirmLabel={dialog.kind === 'create' ? t('createSubmit') : t('save')}
+          cancelLabel={t('cancel')}
+          busy={busy}
+          onConfirm={confirm}
+          onCancel={close}
+          form={
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                confirm();
+              }}
+            >
+              {dialog.kind === 'create' ? (
+                <Field id="st-email" label={t('email')} error={formErrors.email}>
+                  {(a) => (
+                    <TextInput
+                      {...a}
+                      type="email"
+                      value={form.email}
+                      autoComplete="off"
+                      maxLength={254}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                  )}
+                </Field>
+              ) : (
+                <p className="mb-3 mt-0 break-all text-muted">{dialog.user.email}</p>
+              )}
+              <Field id="st-name" label={t('name')} error={formErrors.displayName}>
+                {(a) => (
+                  <TextInput
+                    {...a}
+                    value={form.displayName}
+                    maxLength={100}
+                    onChange={(e) => setForm({ ...form, displayName: e.target.value })}
+                  />
+                )}
+              </Field>
+              <Field id="st-role" label={t('role')} hint={t(`roleText.${form.roleCode}`)}>
+                {(a) => (
+                  <SelectInput
+                    {...a}
+                    value={form.roleCode}
+                    onChange={(e) =>
+                      setForm({ ...form, roleCode: e.target.value as StaffRoleCode })
+                    }
+                  >
+                    {ROLE_ORDER.map((code) => (
+                      <option key={code} value={code}>
+                        {tr(code)}
+                      </option>
+                    ))}
+                  </SelectInput>
+                )}
+              </Field>
+              {dialog.kind === 'edit' && form.roleCode !== dialog.user.role ? (
+                <p className="m-0 mb-2 text-[12px] font-semibold text-orange-deep">
+                  {t('roleChangeWarning')}
+                </p>
+              ) : null}
+              {dialog.kind === 'create' ? (
+                <p className="m-0 text-[12px] text-muted">{t('createHint')}</p>
+              ) : null}
+              {actionError ? <ActionError error={actionError} onRetry={confirm} /> : null}
+            </form>
+          }
+          aside={
+            <>
+              <p className="m-0 mb-2 text-[13px] font-extrabold">{t('previewTitle')}</p>
+              {picked ? (
+                <p className="m-0 mb-3 text-[12px] text-muted">
+                  {t('loginVia', {
+                    where: picked.realm === 'FACTORY' ? t('whereFactory') : t('whereAdmin'),
+                  })}
+                  {picked.mfaRequired ? ` · ${t('mfaNote')}` : ''}
+                </p>
+              ) : null}
+              <PermissionGroups role={picked} />
+            </>
+          }
+        />
       ) : null}
 
       {dialog && (dialog.kind === 'lock' || dialog.kind === 'unlock' || dialog.kind === 'reset') ? (
@@ -385,6 +434,7 @@ function Accounts() {
           name={dialog.name}
           email={dialog.email}
           password={dialog.password}
+          realm={dialog.realm}
           onClose={close}
         />
       ) : null}
@@ -397,17 +447,20 @@ function SecretDialog({
   name,
   email,
   password,
+  realm,
   onClose,
 }: {
   name: string;
   email: string;
   password: string;
+  realm: string;
   onClose: () => void;
 }) {
   const t = useTranslations('accounts');
   const [copied, setCopied] = useState(false);
-  const loginUrl =
-    typeof window === 'undefined' ? '/admin/login' : `${window.location.origin}/admin/login`;
+  // factory roles sign in on the factory portal, everyone else on the back office
+  const path = realm === 'FACTORY' ? '/factory/login' : '/admin/login';
+  const loginUrl = typeof window === 'undefined' ? path : `${window.location.origin}${path}`;
 
   async function copy() {
     try {

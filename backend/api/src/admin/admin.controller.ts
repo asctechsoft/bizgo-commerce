@@ -17,7 +17,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import type { AuthContext } from '../auth/auth.types';
 import {
@@ -43,7 +43,7 @@ import { CategoriesAdminService } from '../catalog/categories-admin.service';
 import { MEDIA_MAX_BYTES } from '../catalog/media.storage';
 import { ProductAdminService } from '../catalog/product-admin.service';
 import { AdminService } from './admin.service';
-import { CustomersQueryDto } from './customers.dto';
+import { CustomersQueryDto, WholesaleToggleDto } from './customers.dto';
 import { CustomersService } from './customers.service';
 import { StaffCreateDto, StaffUpdateDto } from './staff.dto';
 import { StaffService } from './staff.service';
@@ -69,6 +69,12 @@ class AuditQueryDto {
   @Min(1)
   @Max(200)
   limit?: number;
+
+  @ApiPropertyOptional({ example: 'user', description: 'Only rows about this kind of entity' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z_]{1,40}$/)
+  entityType?: string;
 }
 
 /** Back-office (realm ADMIN). Every handler declares the permission it needs. */
@@ -281,12 +287,27 @@ export class AdminController {
     return this.customers.get(id, { pii: a.permissions.has('pii:read') });
   }
 
+  @ApiTags('Admin Customers')
+  @Post('customers/:id/wholesale')
+  @RequirePermissions('wholesale:review')
+  @ApiOperation({
+    summary: 'Mark a customer as wholesale (or back to retail); audited, revokes sessions',
+  })
+  setCustomerWholesale(
+    @CurrentAuth() a: AuthContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: WholesaleToggleDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.customers.setWholesale(a.userId, id, dto.enabled, dto.reason, m.requestId);
+  }
+
   @ApiTags('Admin System')
   @Get('audit')
   @RequirePermissions('audit:read')
   @ApiOperation({ summary: 'Audit log (cursor pagination, newest first)' })
   audit(@Query() q: AuditQueryDto) {
-    return this.admin.audit(q.before, q.limit ?? 50);
+    return this.admin.audit(q.before, q.limit ?? 50, q.entityType);
   }
 
   @ApiTags('Admin Users')

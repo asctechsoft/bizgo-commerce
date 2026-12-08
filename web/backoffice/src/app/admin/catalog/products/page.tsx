@@ -60,7 +60,7 @@ function StatCard({
         tones[tone],
       )}
     >
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/70">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface/70">
         {icon}
       </span>
       <div className="min-w-0">
@@ -162,7 +162,7 @@ function ProductsScreen() {
 
   const pages = data ? Math.max(1, Math.ceil(data.total / limit)) : 1;
   const control =
-    'min-h-tap w-full rounded-control border border-line bg-white px-3 text-[14px] focus:border-green';
+    'min-h-tap w-full rounded-control border border-line bg-surface px-3 text-[14px] focus:border-green';
   const seed = quick ? data?.items.find((p) => p.id === quick) : undefined;
 
   return (
@@ -180,7 +180,7 @@ function ProductsScreen() {
           </li>
         </ol>
       </nav>
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+      <div className="admin-head mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="m-0 text-[34px] font-extrabold leading-tight max-sm:text-[26px]">
             {t('title')}
@@ -190,7 +190,7 @@ function ProductsScreen() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/catalog/categories"
-            className="inline-flex min-h-tap items-center rounded-control border border-green bg-white px-4 text-[13px] font-bold text-green hover:bg-green-mint"
+            className="inline-flex min-h-tap items-center rounded-control border border-green bg-surface px-4 text-[13px] font-bold text-green hover:bg-green-mint"
           >
             {t('manageCategories')}
           </Link>
@@ -333,7 +333,7 @@ function ProductsScreen() {
         ) : (
           <>
             {/* md and up: table */}
-            <div className="hidden overflow-x-auto rounded-card border border-line bg-white shadow-card md:block">
+            <div className="hidden overflow-x-auto rounded-card border border-line bg-surface shadow-card md:block">
               <table className="w-full min-w-[900px] border-collapse text-left text-[13px]">
                 <caption className="sr-only">{t('title')}</caption>
                 <thead className="bg-green-soft text-[13px] text-ink">
@@ -438,7 +438,7 @@ function ProductsScreen() {
                 return (
                   <li
                     key={p.id}
-                    className="rounded-card border border-line bg-white p-3 shadow-card"
+                    className="rounded-card border border-line bg-surface p-3 shadow-card"
                   >
                     <div className="flex gap-3">
                       <Thumb media={p.media[0]} alt="" className="h-20 w-20" />
@@ -496,7 +496,7 @@ function ProductsScreen() {
                   onChange={(e) =>
                     setParam({ limit: e.target.value === '20' ? '' : e.target.value })
                   }
-                  className="min-h-tap rounded-control border border-line bg-white px-2 text-[13px] text-ink"
+                  className="min-h-tap rounded-control border border-line bg-surface px-2 text-[13px] text-ink"
                 >
                   {PAGE_SIZES.map((n) => (
                     <option key={n} value={n}>
@@ -516,7 +516,7 @@ function ProductsScreen() {
                     disabled={page <= 1}
                     onClick={() => setParam({ page: String(page - 1) })}
                     aria-label={te('common.previous')}
-                    className="h-11 w-11 rounded-control border border-line bg-white text-[16px] disabled:opacity-40"
+                    className="h-11 w-11 rounded-control border border-line bg-surface text-[16px] disabled:opacity-40"
                   >
                     ‹
                   </button>
@@ -536,7 +536,7 @@ function ProductsScreen() {
                           'h-11 min-w-11 rounded-control border px-3 text-[13px] font-bold',
                           n === page
                             ? 'border-green bg-green text-white'
-                            : 'border-line bg-white hover:bg-green-mint',
+                            : 'border-line bg-surface hover:bg-green-mint',
                         )}
                       >
                         {n}
@@ -548,7 +548,7 @@ function ProductsScreen() {
                     disabled={page >= pages}
                     onClick={() => setParam({ page: String(page + 1) })}
                     aria-label={te('common.next')}
-                    className="h-11 w-11 rounded-control border border-line bg-white text-[16px] disabled:opacity-40"
+                    className="h-11 w-11 rounded-control border border-line bg-surface text-[16px] disabled:opacity-40"
                   >
                     ›
                   </button>

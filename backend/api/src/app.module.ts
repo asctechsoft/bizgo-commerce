@@ -22,6 +22,7 @@ import {
 import { InventoryService } from './commerce/inventory.service';
 import { OrderEventsService } from './commerce/order-events.service';
 import { DashboardService } from './commerce/dashboard.service';
+import { RevenueService } from './commerce/revenue.service';
 import { OrdersService } from './commerce/orders.service';
 import { SupportService } from './commerce/support.service';
 import { QuoteService } from './commerce/quote.service';
@@ -29,6 +30,8 @@ import { SettingsService } from './commerce/settings.service';
 import { CategoriesAdminService } from './catalog/categories-admin.service';
 import { CarriersService } from './commerce/carriers.service';
 import { VariantsAdminService } from './commerce/variants-admin.service';
+import { PromotionsService } from './commerce/promotions.service';
+import { WholesalePricesService } from './commerce/wholesale-prices.service';
 import { CatalogController, MediaController } from './catalog/catalog.controller';
 import { MediaStorage } from './catalog/media.storage';
 import { ProductAdminService } from './catalog/product-admin.service';
@@ -78,9 +81,12 @@ export class AppModule implements NestModule {
         CartService,
         OrdersService,
         DashboardService,
+        RevenueService,
         OrderEventsService,
         SupportService,
         VariantsAdminService,
+        WholesalePricesService,
+        PromotionsService,
         CarriersService,
         CategoriesAdminService,
         ContentService,
