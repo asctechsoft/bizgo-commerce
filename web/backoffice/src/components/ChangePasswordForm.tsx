@@ -6,6 +6,7 @@ import { checkPassword, type ApiClient } from '@bizgo/contracts';
 import { Button, Field } from '@bizgo/ui-web';
 import { useNotify } from '@/lib/use-notify';
 import { PasswordInput } from './PasswordInput';
+import { PasswordStrength } from './PasswordStrength';
 
 /**
  * Change the signed-in user's password. Used on the forced screen (temporary password) and on "My account".
@@ -23,6 +24,7 @@ export function ChangePasswordForm({
   const t = useTranslations('password');
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
+  const [nextValue, setNextValue] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   async function submit(ev: FormEvent<HTMLFormElement>) {
@@ -66,8 +68,17 @@ export function ChangePasswordForm({
         {(a) => <PasswordInput {...a} name="current" autoComplete="current-password" />}
       </Field>
       <Field id="pw-next" label={t('next')} hint={t('hint')} error={errors.next}>
-        {(a) => <PasswordInput {...a} name="next" autoComplete="new-password" />}
+        {(a) => (
+          <PasswordInput
+            {...a}
+            name="next"
+            autoComplete="new-password"
+            value={nextValue}
+            onChange={(e) => setNextValue(e.target.value)}
+          />
+        )}
       </Field>
+      <PasswordStrength value={nextValue} />
       <Field id="pw-again" label={t('again')} error={errors.again}>
         {(a) => <PasswordInput {...a} name="again" autoComplete="new-password" />}
       </Field>

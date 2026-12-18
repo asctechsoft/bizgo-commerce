@@ -30,3 +30,6 @@
 /guide/:slug,/cam-nang/[slug],GET /v1/content/articles/:slug,public,CMS article SEO,P2
 /policy/:type,/chinh-sach/[type],GET /v1/content/policies/:type,public,Only published reviewed policy,P0
 /about,/gioi-thieu,GET /v1/content/pages/about,public,Verified brand/legal info,P1
+/admin/forgot-password,/admin/forgot-password,POST /v1/auth/password/forgot,staff (public),Non-enumerating; e-mail link built from ADMIN_BASE_URL; SMTP required,P0
+/admin/reset-password,/admin/reset-password,POST /v1/auth/password/reset,staff (public),"One-use 30 min token; strength meter; authenticator or recovery code when MFA enrolled; sessions revoked",P0
+/admin/mfa-recovery,/admin/mfa-recovery,POST /v1/auth/mfa/recovery/request; /status; /cancel; /complete,staff (public),"E-mail + password; warning mail; 48 h wait; cancel any time; password again to complete; ADR-0031",P0

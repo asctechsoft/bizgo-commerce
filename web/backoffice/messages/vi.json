@@ -5,6 +5,7 @@
     "factory": "BizGo — Cổng xưởng"
   },
   "common": {
+    "requestId": "Mã tham chiếu",
     "retry": "Thử lại",
     "loading": "Đang tải…",
     "logout": "Đăng xuất",
@@ -42,13 +43,18 @@
     "copied": "Đã sao chép",
     "secretNote": "Khóa này chỉ hiển thị một lần.",
     "enterCode": "Nhập mã xác thực 6 số",
-    "verifyText": "Nhập mã 6 số từ ứng dụng xác thực, hoặc một mã khôi phục dạng XXXXX-XXXXX.",
+    "verifyText": "Nhập mã xác thực 6 số từ ứng dụng xác thực hoặc mã khôi phục dự phòng.",
     "code": "Mã xác thực",
     "submit": "Xác nhận",
     "recoveryTitle": "Lưu mã khôi phục",
     "recoveryText": "Mỗi mã chỉ dùng được một lần. Hãy lưu ở nơi an toàn — chúng sẽ không hiển thị lại.",
     "recoveryDone": "Tôi đã lưu các mã này",
-    "invalid": "Mã không đúng. Vui lòng thử lại."
+    "invalid": "Mã không đúng. Vui lòng thử lại.",
+    "lost": "Mất ứng dụng xác thực và mã khôi phục?",
+    "useRecovery": "Dùng mã khôi phục dự phòng",
+    "useTotp": "Dùng mã 6 số từ ứng dụng",
+    "recoveryLabel": "Mã khôi phục",
+    "recoveryHint": "Dạng XXXXX-XXXXX, mỗi mã chỉ dùng được một lần."
   },
   "nav": {
     "aria": "Điều hướng quản trị",
@@ -364,7 +370,7 @@
   "stepUp": {
     "title": "Xác thực lại",
     "code": "Mã xác thực hai lớp",
-    "submit": "Xác nhận và thử lại"
+    "submit": "Xác nhận"
   },
   "orders": {
     "title": "Đơn hàng",
@@ -832,12 +838,49 @@
     "passwordLong": "Mật khẩu tối đa 128 ký tự.",
     "passwordHasLogin": "Mật khẩu không được chứa tên đăng nhập.",
     "sameAsCurrent": "Mật khẩu mới phải khác mật khẩu hiện tại.",
-    "mismatch": "Hai mật khẩu chưa khớp."
+    "mismatch": "Hai mật khẩu chưa khớp.",
+    "strength": {
+      "label": "Độ mạnh",
+      "weak": "Yếu",
+      "medium": "Trung bình",
+      "strong": "Mạnh",
+      "tipLength": "dài hơn sẽ mạnh hơn (từ 12 ký tự)",
+      "tipMix": "thêm chữ hoa, số hoặc ký tự đặc biệt",
+      "tipPattern": "tránh dãy số/chữ liên tiếp hoặc lặp ký tự",
+      "tipLogin": "không nên chứa tên đăng nhập"
+    }
   },
   "account": {
     "title": "Tài khoản của tôi",
     "passwordTitle": "Đổi mật khẩu",
     "passwordText": "Các thiết bị khác đang đăng nhập bằng tài khoản này sẽ bị đăng xuất."
+  },
+  "mfaRecovery": {
+    "title": "Khôi phục xác thực hai lớp",
+    "text": "Dùng khi bạn mất cả ứng dụng xác thực lẫn mã khôi phục. Nhập email và mật khẩu; hệ thống gửi email cảnh báo, và chỉ cho đặt lại sau 48 giờ chờ. Trong thời gian chờ bạn có thể huỷ bất cứ lúc nào.",
+    "email": "Email đăng nhập",
+    "emailInvalid": "Email chưa đúng định dạng (ví dụ: ten@congty.vn).",
+    "password": "Mật khẩu",
+    "passwordRequired": "Nhập mật khẩu của bạn.",
+    "submit": "Gửi yêu cầu",
+    "back": "Quay lại đăng nhập",
+    "goLogin": "Đến trang đăng nhập",
+    "sentTitle": "Đã ghi nhận yêu cầu",
+    "sentText": "Nếu thông tin đúng, bạn sẽ nhận email cảnh báo có liên kết để theo dõi hoặc huỷ yêu cầu. Chưa có thay đổi nào được thực hiện, và chỉ đặt lại được sau 48 giờ chờ.",
+    "statusTitle": "Yêu cầu khôi phục xác thực",
+    "waiting": "Yêu cầu đang trong thời gian chờ. Bạn có thể đặt lại xác thực từ {when}. Nếu không phải bạn yêu cầu, hãy huỷ ngay và đổi mật khẩu.",
+    "ready": "Đã hết thời gian chờ. Nhập lại mật khẩu để xoá ứng dụng xác thực cũ; lần đăng nhập sau bạn sẽ cài lại và nhận bộ mã khôi phục mới.",
+    "confirmHint": "Bạn sẽ bị đăng xuất khỏi mọi thiết bị.",
+    "confirm": "Đặt lại xác thực hai lớp",
+    "cancel": "Huỷ yêu cầu này",
+    "resetTitle": "Đã đặt lại xác thực",
+    "resetText": "Xác thực hai lớp cũ đã bị xoá. Hãy đăng nhập bằng mật khẩu, cài ứng dụng xác thực mới và lưu bộ mã khôi phục.",
+    "cancelledTitle": "Đã huỷ yêu cầu",
+    "cancelledText": "Không có gì thay đổi. Nếu bạn không yêu cầu việc này, hãy đổi mật khẩu của mình ngay.",
+    "state_COMPLETED": "Yêu cầu này đã được thực hiện.",
+    "state_CANCELLED": "Yêu cầu này đã bị huỷ.",
+    "state_EXPIRED": "Yêu cầu này đã hết hạn. Hãy gửi yêu cầu mới nếu cần.",
+    "state_INVALID": "Liên kết không hợp lệ hoặc đã hết hạn."
   },
   "forgot": {
     "title": "Quên mật khẩu",

@@ -98,6 +98,33 @@ export class SmtpTransport extends MessageTransport {
       };
     }
     const base = this.config.ADMIN_BASE_URL?.replace(/\/+$/, '');
+    if (m.kind === 'MFA_RECOVERY_REQUESTED') {
+      const link = base
+        ? `${base}/admin/mfa-recovery?token=${m.recoveryToken}`
+        : `Mã yêu cầu (dán vào trang khôi phục xác thực): ${m.recoveryToken}`;
+      const when = m.readyAt
+        ? m.readyAt.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+        : 'sau thời gian chờ';
+      return {
+        subject: 'Cảnh báo: yêu cầu khôi phục xác thực hai lớp BizGo',
+        text:
+          `Có người vừa yêu cầu đặt lại xác thực hai lớp cho tài khoản này (đã nhập đúng mật khẩu).\n\n` +
+          `Yêu cầu chỉ có hiệu lực từ ${when}. Trước thời điểm đó chưa có gì thay đổi.\n\n` +
+          `NẾU KHÔNG PHẢI BẠN: mở liên kết dưới đây và bấm "Huỷ yêu cầu", sau đó đổi mật khẩu ngay.\n` +
+          `NẾU LÀ BẠN: đợi đến thời điểm trên, mở lại liên kết, nhập mật khẩu và xác nhận.\n\n` +
+          `${link}\n\n` +
+          `Đăng nhập thành công bằng ứng dụng xác thực hoặc mã khôi phục cũng tự huỷ yêu cầu này.\n`,
+      };
+    }
+    if (m.kind === 'MFA_RECOVERY_COMPLETED') {
+      return {
+        subject: 'Xác thực hai lớp BizGo đã được đặt lại',
+        text:
+          `Xác thực hai lớp của tài khoản này vừa được đặt lại theo yêu cầu khôi phục. ` +
+          `Mọi thiết bị đã bị đăng xuất; lần đăng nhập sau sẽ phải cài lại ứng dụng xác thực.\n\n` +
+          `Nếu không phải bạn, hãy đổi mật khẩu và liên hệ BizGo ngay.\n`,
+      };
+    }
     const how = base
       ? `Đặt lại mật khẩu tại: ${base}/admin/reset-password?token=${m.resetToken}`
       : `Mã đặt lại mật khẩu (dán vào trang đặt lại mật khẩu): ${m.resetToken}`;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { cx } from '@bizgo/ui-web';
 
 const LENGTH = 6;
@@ -15,17 +15,30 @@ export function OtpBoxes({
   disabled,
   label,
   invalid,
+  spread,
+  autoFocus,
 }: {
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
   label: string;
   invalid?: boolean;
+  /** Fill the whole row (sign-in step) instead of a centred group. */
+  spread?: boolean;
+  /** Put the cursor in the first empty box on mount and whenever the boxes are enabled again (after a failed try). */
+  autoFocus?: boolean;
 }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = Array.from({ length: LENGTH }, (_, i) => value[i] ?? '');
 
   const focus = (i: number) => refs.current[Math.max(0, Math.min(LENGTH - 1, i))]?.focus();
+
+  useEffect(() => {
+    if (!autoFocus || disabled) return;
+    const firstEmpty = refs.current.findIndex((el) => !el?.value);
+    refs.current[firstEmpty === -1 ? LENGTH - 1 : firstEmpty]?.focus();
+    // Only when the boxes (re)appear or are enabled again; typing moves focus itself.
+  }, [autoFocus, disabled]);
 
   function setAt(i: number, d: string) {
     const arr = [...digits];
@@ -59,7 +72,11 @@ export function OtpBoxes({
   }
 
   return (
-    <div role="group" aria-label={label} className="flex justify-center gap-2 sm:gap-3">
+    <div
+      role="group"
+      aria-label={label}
+      className={cx('flex gap-2 sm:gap-3', spread ? 'w-full' : 'justify-center')}
+    >
       {digits.map((d, i) => (
         <input
           key={i}
@@ -84,7 +101,8 @@ export function OtpBoxes({
             if (i < LENGTH - 1) focus(i + 1);
           }}
           className={cx(
-            'h-12 w-10 rounded-control border bg-surface text-center text-xl font-bold text-ink shadow-sm outline-none transition sm:h-14 sm:w-12',
+            spread ? 'h-14 min-w-0 flex-1' : 'h-12 w-10 sm:h-14 sm:w-12',
+            'rounded-control border bg-surface text-center text-xl font-bold text-ink shadow-sm outline-none transition',
             'focus:border-green focus:ring-2 focus:ring-focus aria-[invalid=true]:border-danger',
             d ? 'border-green' : 'border-line',
           )}

@@ -45,6 +45,8 @@ const schema = z.object({
   SMTP_FROM: blank,
   /** Back-office origin used to build the password-recovery link for staff (e.g. https://admin.example). */
   ADMIN_BASE_URL: blank,
+  /** Waiting period before a self-service second-factor recovery can be completed (ADR-0031). */
+  MFA_RECOVERY_DELAY_HOURS: z.coerce.number().int().min(1).max(168).default(48),
   DEV_OTP_CONSOLE: bool,
   SEED_TEST_FIXTURES: bool,
   NEXT_PUBLIC_DEMO_FIXTURES: bool,

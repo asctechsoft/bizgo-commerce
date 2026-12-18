@@ -69,6 +69,11 @@ The phase checklists above were written early and are partly stale (e.g. admin o
 - ADR-0018 back-office order list
 - ADR-0019 staff accounts, forced password change, forgot/reset password (M005) — package `docs/dev-packages/DP-001-staff-accounts-password/`
 
-Still blocked on owner decisions (nothing invented): D15 e-mail/SMS provider (password reset links, OTP delivery in production), D20 MFA recovery, D10/D11 object storage, D21–D23 contact/wholesale/lead handling.
+Still blocked on owner decisions (nothing invented): D15 e-mail/SMS provider (password reset links, OTP delivery in production), D10/D11 object storage, D21–D23 contact/wholesale/lead handling.
 
 From now on each change is tracked as a Development Package (`docs/process/DEV_WORKFLOW.md`); tick boxes here only when a package's `GATE_RESULT.md` is PASS and its `REVIEW.md` is human-approved.
+
+## Status addendum (2026-12-18) — authentication rules
+- D20 (MFA recovery) is decided: ADR-0027 (OWNER reset of staff, break-glass CLI) and ADR-0031 (self-service recovery with a 48-hour wait and e-mail warning). See the "Authentication and credential rules" paragraph in `docs/BIZGO_MASTER_IMPLEMENTATION_SPEC.md`.
+- Built: staff accounts and forced password change (ADR-0019), SMTP delivery (ADR-0022), password reset needs the second factor (ADR-0028), 24-hour staff session (ADR-0029), password-strength meter on reset/change forms, six-box sign-in code step with auto-focus and recovery-code toggle, self-service MFA recovery (DP-014, `docs/dev-packages/DP-014-owner-mfa-self-recovery/`, IN_PROGRESS).
+- Not built: regenerate recovery codes while signed in; second-OWNER approval or backup e-mail for recovery; strength meter on the storefront register form; SMS delivery (D15).

@@ -127,6 +127,13 @@ export interface SessionSummary {
 }
 
 /** What `GET /v1/auth/session` returns: adds the permission codes the person's roles grant (UX only). */
+/** State of a self-service second-factor recovery request (ADR-0031). */
+export interface MfaRecoveryStatus {
+  state: 'WAITING' | 'READY' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED' | 'INVALID';
+  readyAt: string | null;
+  expiresAt: string | null;
+}
+
 export interface SessionView extends SessionSummary {
   permissions: string[];
 }
@@ -1120,6 +1127,14 @@ export function createApiClient(opts: ClientOptions) {
         (await request<{ accepted: true }>('POST', '/v1/auth/password/forgot', b)).data,
       resetPassword: async (b: { token: string; newPassword: string; mfaCode?: string }) =>
         (await request<{ reset: true }>('POST', '/v1/auth/password/reset', b)).data,
+      mfaRecoveryRequest: async (b: { identity: string; password: string }) =>
+        (await request<{ accepted: true }>('POST', '/v1/auth/mfa/recovery/request', b)).data,
+      mfaRecoveryStatus: async (b: { token: string }) =>
+        (await request<MfaRecoveryStatus>('POST', '/v1/auth/mfa/recovery/status', b)).data,
+      mfaRecoveryCancel: async (b: { token: string }) =>
+        (await request<{ cancelled: true }>('POST', '/v1/auth/mfa/recovery/cancel', b)).data,
+      mfaRecoveryComplete: async (b: { token: string; password: string }) =>
+        (await request<{ reset: true }>('POST', '/v1/auth/mfa/recovery/complete', b)).data,
       changePassword: async (b: { currentPassword: string; newPassword: string }) =>
         (await request<{ changed: true }>('POST', '/v1/auth/password/change', b)).data,
       mfaEnroll: async () =>

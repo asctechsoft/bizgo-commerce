@@ -4412,6 +4412,106 @@
         ]
       }
     },
+    "/v1/auth/mfa/recovery/request": {
+      "post": {
+        "operationId": "AuthController_mfaRecoveryRequest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaRecoveryRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "summary": "Start a lost-authenticator recovery with e-mail + password (ADR-0031). Always 202 for well-formed input; e-mails a warning with a cancel link and the time the recovery becomes usable.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/mfa/recovery/status": {
+      "post": {
+        "operationId": "AuthController_mfaRecoveryStatus",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaRecoveryTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "State of a recovery request (WAITING, READY, CANCELLED, ...) from its link token",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/mfa/recovery/cancel": {
+      "post": {
+        "operationId": "AuthController_mfaRecoveryCancel",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaRecoveryTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Cancel a recovery request with its link token (always safe)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/mfa/recovery/complete": {
+      "post": {
+        "operationId": "AuthController_mfaRecoveryComplete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MfaRecoveryCompleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "After the waiting period: password again, then the authenticator and recovery codes are removed and all sessions end",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/v1/auth/password/change": {
       "post": {
         "operationId": "AuthController_change",
@@ -5620,6 +5720,51 @@
         "required": [
           "token",
           "newPassword"
+        ]
+      },
+      "MfaRecoveryRequestDto": {
+        "type": "object",
+        "properties": {
+          "identity": {
+            "type": "string",
+            "description": "Staff e-mail address"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity",
+          "password"
+        ]
+      },
+      "MfaRecoveryTokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "One-use token from the warning e-mail link"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "MfaRecoveryCompleteDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "One-use token from the warning e-mail link"
+          },
+          "password": {
+            "type": "string",
+            "description": "Current account password, asked again at completion"
+          }
+        },
+        "required": [
+          "token",
+          "password"
         ]
       },
       "ChangePasswordDto": {

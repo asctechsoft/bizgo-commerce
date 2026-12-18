@@ -3,13 +3,17 @@ import type { IdentityType } from '@bizgo/db';
 import { AppError } from '@bizgo/shared';
 
 export interface OutboundMessage {
-  kind: 'OTP' | 'PASSWORD_RESET';
+  kind: 'OTP' | 'PASSWORD_RESET' | 'MFA_RECOVERY_REQUESTED' | 'MFA_RECOVERY_COMPLETED';
   targetType: IdentityType;
   target: string;
   /** OTP digits (kind=OTP) */
   code?: string;
   /** One-use reset token (kind=PASSWORD_RESET) */
   resetToken?: string;
+  /** One-use link token of a second-factor recovery request (kind=MFA_RECOVERY_REQUESTED) */
+  recoveryToken?: string;
+  /** When the recovery becomes usable (kind=MFA_RECOVERY_REQUESTED) */
+  readyAt?: Date;
 }
 
 /**
@@ -63,7 +67,7 @@ export class DevConsoleTransport extends MessageTransport {
     this.outbox.push(message);
     this.logger.warn(
       `[DEV ONLY] ${message.kind} to ${message.targetType}:${message.target} ` +
-        `${message.code ? `code=${message.code}` : `token=${message.resetToken}`}`,
+        `${message.code ? `code=${message.code}` : `token=${message.resetToken ?? message.recoveryToken ?? ''}`}`,
     );
   }
 

@@ -6,6 +6,7 @@ import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { DevConsoleTransport, MessageTransport, UnconfiguredTransport } from './message-transport';
 import { FirebaseKeySource, FirebaseTokenService, GoogleKeySource } from './firebase-token.service';
+import { MfaRecoveryService } from './mfa-recovery.service';
 import { MfaService } from './mfa.service';
 import { OtpService } from './otp.service';
 import { MailerFactory, NodemailerFactory, SmtpTransport } from './smtp-transport';
@@ -19,6 +20,7 @@ import { SessionService } from './session.service';
     SessionService,
     OtpService,
     MfaService,
+    MfaRecoveryService,
     AuthService,
     FirebaseTokenService,
     { provide: FirebaseKeySource, useClass: GoogleKeySource },

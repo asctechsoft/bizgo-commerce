@@ -6,7 +6,29 @@ import {
   fieldOfServerMessage,
   isEmail,
   isVnPhone,
+  passwordStrength,
 } from '../src/validate';
+
+describe('passwordStrength (advisory meter)', () => {
+  it('rates empty, short, sequential, numeric-only and login-containing values as weak', () => {
+    expect(passwordStrength('').bars).toBe(0);
+    expect(passwordStrength('12345678')).toMatchObject({ level: 'weak', tip: 'tipLength' });
+    expect(passwordStrength('1234567890')).toMatchObject({ level: 'weak', tip: 'tipPattern' });
+    expect(passwordStrength('aaaaaaaaaaaa')).toMatchObject({ level: 'weak', tip: 'tipPattern' });
+    expect(passwordStrength('abcdefghijkl')).toMatchObject({ level: 'weak', tip: 'tipPattern' });
+    expect(passwordStrength('hoangnam2024xyz', 'hoangnam@mail.com')).toMatchObject({
+      level: 'weak',
+      tip: 'tipLogin',
+    });
+  });
+
+  it('rates a mixed 10-11 character password medium and a long mixed one strong', () => {
+    expect(passwordStrength('Trangchu12').level).toBe('medium');
+    expect(passwordStrength('mua-he-nang-ruc-ro').level).toBe('medium');
+    expect(passwordStrength('Mua-he-2026-Nang!')).toMatchObject({ level: 'strong', tip: null });
+    expect(passwordStrength('Tr@ngChu2026x')).toMatchObject({ level: 'strong' });
+  });
+});
 
 describe('identity checks (same rules as the API)', () => {
   it('accepts well-formed emails and phones', () => {

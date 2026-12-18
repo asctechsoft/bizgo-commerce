@@ -21,6 +21,9 @@ import {
   FirebaseLoginDto,
   ForgotPasswordDto,
   LoginDto,
+  MfaRecoveryCompleteDto,
+  MfaRecoveryRequestDto,
+  MfaRecoveryTokenDto,
   MfaVerifyDto,
   OtpRequestDto,
   OtpVerifyDto,
@@ -28,6 +31,7 @@ import {
   RegisterDto,
   ResetPasswordDto,
 } from './auth.dto';
+import { MfaRecoveryService } from './mfa-recovery.service';
 import { MfaService } from './mfa.service';
 import type { IssuedTokens } from './session.service';
 
@@ -39,6 +43,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly mfa: MfaService,
+    private readonly mfaRecovery: MfaRecoveryService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -233,6 +238,51 @@ export class AuthController {
   async reset(@Body() dto: ResetPasswordDto, @RequestMeta() meta: Meta) {
     await this.auth.resetPassword(dto, meta);
     return { reset: true };
+  }
+
+  @Public()
+  @SkipCsrf()
+  @HttpCode(202)
+  @Post('mfa/recovery/request')
+  @ApiOperation({
+    summary:
+      'Start a lost-authenticator recovery with e-mail + password (ADR-0031). Always 202 for well-formed input; ' +
+      'e-mails a warning with a cancel link and the time the recovery becomes usable.',
+  })
+  mfaRecoveryRequest(@Body() dto: MfaRecoveryRequestDto, @RequestMeta() meta: Meta) {
+    return this.mfaRecovery.request(dto, meta);
+  }
+
+  @Public()
+  @SkipCsrf()
+  @HttpCode(200)
+  @Post('mfa/recovery/status')
+  @ApiOperation({
+    summary: 'State of a recovery request (WAITING, READY, CANCELLED, ...) from its link token',
+  })
+  mfaRecoveryStatus(@Body() dto: MfaRecoveryTokenDto, @RequestMeta() meta: Meta) {
+    return this.mfaRecovery.status(dto, meta);
+  }
+
+  @Public()
+  @SkipCsrf()
+  @HttpCode(200)
+  @Post('mfa/recovery/cancel')
+  @ApiOperation({ summary: 'Cancel a recovery request with its link token (always safe)' })
+  mfaRecoveryCancel(@Body() dto: MfaRecoveryTokenDto, @RequestMeta() meta: Meta) {
+    return this.mfaRecovery.cancel(dto, meta);
+  }
+
+  @Public()
+  @SkipCsrf()
+  @HttpCode(200)
+  @Post('mfa/recovery/complete')
+  @ApiOperation({
+    summary:
+      'After the waiting period: password again, then the authenticator and recovery codes are removed and all sessions end',
+  })
+  mfaRecoveryComplete(@Body() dto: MfaRecoveryCompleteDto, @RequestMeta() meta: Meta) {
+    return this.mfaRecovery.complete(dto, meta);
   }
 
   @Post('password/change')

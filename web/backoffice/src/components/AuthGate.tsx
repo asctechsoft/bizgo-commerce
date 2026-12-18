@@ -177,6 +177,8 @@ function MfaPanel({
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const recoveryMode = enrolled && !secret && useRecovery;
 
   async function copyKey(key: string) {
     try {
@@ -335,6 +337,7 @@ function MfaPanel({
               </div>
               <p className="mb-3 mt-0 text-center text-[13px] font-bold">{t('enterCode')}</p>
               <OtpBoxes
+                autoFocus
                 value={code}
                 onChange={setCode}
                 disabled={busy}
@@ -343,31 +346,70 @@ function MfaPanel({
               />
             </>
           ) : (
-            <Field id="mfa-code" label={t('code')}>
-              {(a) => (
-                <TextInput
-                  {...a}
-                  name="code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={11}
-                />
+            <>
+              {recoveryMode ? (
+                <Field id="mfa-code" label={t('recoveryLabel')} hint={t('recoveryHint')}>
+                  {(a) => (
+                    <TextInput
+                      {...a}
+                      name="code"
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      placeholder="XXXXX-XXXXX"
+                      autoFocus
+                      maxLength={11}
+                    />
+                  )}
+                </Field>
+              ) : (
+                <>
+                  <p className="mb-2 mt-0 text-[15px] font-bold">{t('code')}</p>
+                  <OtpBoxes
+                    spread
+                    autoFocus
+                    value={code}
+                    onChange={setCode}
+                    disabled={busy}
+                    label={t('code')}
+                    invalid={!!error}
+                  />
+                </>
               )}
-            </Field>
+              <p className="mb-0 mt-3 text-center text-[13px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseRecovery((v) => !v);
+                    setCode('');
+                    setError(null);
+                  }}
+                  className="font-semibold text-green underline"
+                >
+                  {recoveryMode ? t('useTotp') : t('useRecovery')}
+                </button>
+              </p>
+            </>
           )}
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <Button
               type="submit"
               loading={busy}
-              disabled={!!secret && code.length < 6}
+              disabled={!recoveryMode && code.length < 6}
               className="w-full"
             >
               {t('submit')}
             </Button>
             {logoutButton}
           </div>
+          {enrolled && !secret ? (
+            <p className="mb-0 mt-4 text-center text-[13px]">
+              <Link href="/admin/mfa-recovery" className="font-semibold text-green underline">
+                {t('lost')}
+              </Link>
+            </p>
+          ) : null}
         </form>
       )}
     </MfaFrame>
@@ -445,6 +487,21 @@ export function LoginPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+
+  // Already signed in (the session is valid for 24 h): go straight in instead of asking for the password again.
+  // `session()` renews an expired access token by itself; any failure simply leaves the form on screen.
+  useEffect(() => {
+    let alive = true;
+    api.auth.session().then(
+      () => {
+        if (alive) router.replace(redirectTo);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [api, router, redirectTo]);
 
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();

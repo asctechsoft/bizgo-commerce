@@ -43,6 +43,65 @@ export function checkPassword(password: string, identity: string): PasswordProbl
   return null;
 }
 
+export type PasswordStrength = {
+  /** `weak` also covers every password the policy refuses (too short, contains the login, trivial pattern). */
+  level: 'weak' | 'medium' | 'strong';
+  /** Filled segments (0-3) of a three-segment meter. */
+  bars: 0 | 1 | 2 | 3;
+  /** What would make it stronger, as a message key; null when already strong. */
+  tip: 'tipLength' | 'tipMix' | 'tipPattern' | 'tipLogin' | null;
+};
+
+/** Small offline list on purpose: the API has the authoritative list and rejects with its own message. */
+const TRIVIAL = new Set([
+  'password',
+  'matkhau',
+  'qwertyuiop',
+  'iloveyou',
+  'letmein',
+  'admin',
+  'bizgo',
+]);
+
+function isSequential(s: string): boolean {
+  // Ascending or descending runs such as 12345678 or abcdefgh covering the whole value.
+  if (s.length < 5) return false;
+  let up = true;
+  let down = true;
+  for (let i = 1; i < s.length; i++) {
+    const d = s.charCodeAt(i) - s.charCodeAt(i - 1);
+    if (d !== 1) up = false;
+    if (d !== -1) down = false;
+  }
+  return up || down;
+}
+
+/**
+ * Advisory strength meter shown while typing. It never replaces `checkPassword` or the API policy: it only tells
+ * the person how a candidate compares, so they can pick something better than the bare minimum.
+ */
+export function passwordStrength(password: string, identity = ''): PasswordStrength {
+  if (!password) return { level: 'weak', bars: 0, tip: null };
+  const lower = password.toLowerCase();
+  const local = identity.trim().toLowerCase().split('@')[0] ?? '';
+  if (local.length >= 4 && lower.includes(local))
+    return { level: 'weak', bars: 1, tip: 'tipLogin' };
+  if (password.length < 10) return { level: 'weak', bars: 1, tip: 'tipLength' };
+  const unique = new Set(password).size;
+  if (unique < 5 || isSequential(lower) || TRIVIAL.has(lower) || /^\d+$/.test(password)) {
+    return { level: 'weak', bars: 1, tip: 'tipPattern' };
+  }
+  const classes =
+    Number(/[a-z]/.test(password)) +
+    Number(/[A-Z]/.test(password)) +
+    Number(/\d/.test(password)) +
+    Number(/[^A-Za-z0-9]/.test(password));
+  const points = classes + (password.length >= 12 ? 1 : 0) + (password.length >= 16 ? 1 : 0);
+  if (points >= 5) return { level: 'strong', bars: 3, tip: null };
+  if (points >= 3) return { level: 'medium', bars: 2, tip: classes < 3 ? 'tipMix' : 'tipLength' };
+  return { level: 'weak', bars: 1, tip: classes < 3 ? 'tipMix' : 'tipLength' };
+}
+
 export function checkName(raw: string): 'required' | 'nameLength' | null {
   const v = raw.trim();
   if (!v) return 'required';

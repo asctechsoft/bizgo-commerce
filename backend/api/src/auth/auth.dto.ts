@@ -141,3 +141,30 @@ export class MfaVerifyDto {
   @MaxLength(32)
   code!: string;
 }
+
+export class MfaRecoveryRequestDto {
+  @ApiProperty({ description: 'Staff e-mail address' })
+  @IsString()
+  @MaxLength(254)
+  identity!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(128)
+  password!: string;
+}
+
+export class MfaRecoveryTokenDto {
+  @ApiProperty({ description: 'One-use token from the warning e-mail link' })
+  @IsString()
+  @MinLength(20)
+  @MaxLength(200)
+  token!: string;
+}
+
+export class MfaRecoveryCompleteDto extends MfaRecoveryTokenDto {
+  @ApiProperty({ description: 'Current account password, asked again at completion' })
+  @IsString()
+  @MaxLength(128)
+  password!: string;
+}

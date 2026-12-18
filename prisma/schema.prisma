@@ -63,30 +63,31 @@ enum OutboxStatus {
 // ───────────────────────────── Identity & access ─────────────────────────────
 
 model User {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  status      UserStatus @default(PENDING_VERIFICATION)
-  displayName String     @map("display_name")
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
-  lastLoginAt DateTime?  @map("last_login_at") @db.Timestamptz(6)
-  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status             UserStatus @default(PENDING_VERIFICATION)
+  displayName        String     @map("display_name")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  deletedAt          DateTime?  @map("deleted_at") @db.Timestamptz(6)
   /// Set when staff hand out a temporary password: every API except session/logout/password change is
   /// refused until the user picks their own password (ADR-0019).
-  mustChangePassword Boolean @default(false) @map("must_change_password")
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
 
-  identities         Identity[]
-  passwordCredential PasswordCredential?
-  passwordResets     PasswordResetToken[]
-  sessions           Session[]
-  mfaCredential      MfaCredential?
-  roles              UserRole[]
-  consents           UserConsent[]
-  addresses          Address[]
-  otpChallenges      OtpChallenge[]
-  cart               Cart?
-  orders             Order[]
-  supportRequests    SupportRequest[]
-  externalIdentities ExternalIdentity[]
+  identities          Identity[]
+  passwordCredential  PasswordCredential?
+  passwordResets      PasswordResetToken[]
+  sessions            Session[]
+  mfaCredential       MfaCredential?
+  roles               UserRole[]
+  consents            UserConsent[]
+  addresses           Address[]
+  otpChallenges       OtpChallenge[]
+  cart                Cart?
+  orders              Order[]
+  supportRequests     SupportRequest[]
+  externalIdentities  ExternalIdentity[]
+  mfaRecoveryRequests MfaRecoveryRequest[]
 
   @@map("users")
 }
@@ -211,6 +212,26 @@ model MfaCredential {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@map("mfa_credentials")
+}
+
+/// Self-service second-factor recovery (ADR-0031): usable after `readyAt`, dead after `expiresAt`. Only the hash of
+/// the one-use link token is stored. At most one request per user is open at a time (a new one cancels the old).
+model MfaRecoveryRequest {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    Bytes     @unique @map("token_hash")
+  requestedAt  DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  readyAt      DateTime  @map("ready_at") @db.Timestamptz(6)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  cancelledAt  DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason String?   @map("cancel_reason")
+  completedAt  DateTime? @map("completed_at") @db.Timestamptz(6)
+  ipHash       String?   @map("ip_hash")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("mfa_recovery_requests")
 }
 
 model Role {

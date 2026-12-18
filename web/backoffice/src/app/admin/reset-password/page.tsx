@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { ApiError, checkPassword } from '@bizgo/contracts';
 import { Button, Field, TextInput } from '@bizgo/ui-web';
 import { PasswordInput } from '@/components/PasswordInput';
+import { PasswordStrength } from '@/components/PasswordStrength';
 import { Shell } from '@/components/AuthGate';
 import { backofficeApi } from '@/lib/api';
 import { useNotify } from '@/lib/use-notify';
@@ -17,6 +18,7 @@ export default function ResetPasswordPage() {
   const notify = useNotify();
   const api = useMemo(() => backofficeApi('ADMIN'), []);
   const [token, setToken] = useState('');
+  const [next, setNext] = useState('');
   const [fromLink, setFromLink] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -35,7 +37,6 @@ export default function ResetPasswordPage() {
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
-    const next = String(f.get('next') ?? '');
     const again = String(f.get('again') ?? '');
     const errs: Record<string, string> = {};
     if (token.trim().length < 20) errs.token = t('tokenInvalid');
@@ -95,8 +96,17 @@ export default function ResetPasswordPage() {
           </Field>
         )}
         <Field id="reset-next" label={tp('next')} hint={tp('hint')} error={errors.next}>
-          {(a) => <PasswordInput {...a} name="next" autoComplete="new-password" />}
+          {(a) => (
+            <PasswordInput
+              {...a}
+              name="next"
+              autoComplete="new-password"
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+            />
+          )}
         </Field>
+        <PasswordStrength value={next} />
         <Field id="reset-again" label={tp('again')} error={errors.again}>
           {(a) => <PasswordInput {...a} name="again" autoComplete="new-password" />}
         </Field>

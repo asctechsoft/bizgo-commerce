@@ -136,7 +136,29 @@ export class MfaService {
     }
 
     const verifiedAt = await this.sessions.markMfaVerified(sessionId);
+    await this.cancelOpenRecovery(userId);
     return { verifiedAt, ...(recoveryCodes ? { recoveryCodes } : {}) };
+  }
+
+  /**
+   * A valid second factor proves the person still has it, so any self-service recovery waiting on their account
+   * is withdrawn (ADR-0031).
+   */
+  private async cancelOpenRecovery(userId: string): Promise<void> {
+    const now = this.clock.now();
+    const { count } = await this.prisma.mfaRecoveryRequest.updateMany({
+      where: { userId, cancelledAt: null, completedAt: null, expiresAt: { gt: now } },
+      data: { cancelledAt: now, cancelReason: 'SIGNED_IN' },
+    });
+    if (count > 0) {
+      await this.audit.record({
+        actorId: userId,
+        action: 'auth.mfa_recovery_cancelled',
+        entityType: 'user',
+        entityId: userId,
+        after: { reason: 'SIGNED_IN' },
+      });
+    }
   }
 
   /**
@@ -180,6 +202,7 @@ export class MfaService {
     } else {
       throw invalid();
     }
+    await this.cancelOpenRecovery(userId);
   }
 
   /** exposed for tests/diagnostics */

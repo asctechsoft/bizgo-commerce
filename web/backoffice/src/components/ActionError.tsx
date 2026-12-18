@@ -3,9 +3,10 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { ApiError } from '@bizgo/contracts';
-import { Button, Field, TextInput } from '@bizgo/ui-web';
+import { Button } from '@bizgo/ui-web';
 import { errorKey } from '@/lib/api';
 import { useBackoffice } from './AuthGate';
+import { OtpBoxes } from './OtpBoxes';
 
 /** Shows a failed admin call. STEP_UP_REQUIRED offers an inline MFA re-verification, then `onRetry`. */
 export function ActionError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
@@ -13,7 +14,9 @@ export function ActionError({ error, onRetry }: { error: unknown; onRetry?: () =
   const { api } = useBackoffice();
   const [busy, setBusy] = useState(false);
   const [stepErr, setStepErr] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const k = errorKey(error);
+  const stepUp = error instanceof ApiError && error.code === 'STEP_UP_REQUIRED';
   const details =
     error instanceof ApiError && error.code === 'SKU_NOT_READY'
       ? error.body.details.map((d) => String(d.message ?? d.item ?? ''))
@@ -21,7 +24,7 @@ export function ActionError({ error, onRetry }: { error: unknown; onRetry?: () =
 
   async function verify(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const code = String(new FormData(e.currentTarget).get('code') ?? '').trim();
+    if (code.length < 6) return;
     setBusy(true);
     setStepErr(null);
     try {
@@ -29,6 +32,7 @@ export function ActionError({ error, onRetry }: { error: unknown; onRetry?: () =
       onRetry?.();
     } catch (e2) {
       setStepErr(t(errorKey(e2).key));
+      setCode('');
     } finally {
       setBusy(false);
     }
@@ -47,21 +51,29 @@ export function ActionError({ error, onRetry }: { error: unknown; onRetry?: () =
           ))}
         </ul>
       ) : null}
-      {k.requestId ? <p className="mb-0 mt-1 text-[11px] text-muted">{k.requestId}</p> : null}
-      {error instanceof ApiError && error.code === 'STEP_UP_REQUIRED' ? (
+      {k.requestId && !stepUp ? (
+        <p className="mb-0 mt-1 text-[11px] text-muted">
+          {t('common.requestId')}: {k.requestId}
+        </p>
+      ) : null}
+      {stepUp ? (
         <form onSubmit={verify} noValidate className="mt-3">
-          <Field id="stepup-code" label={t('stepUp.code')} error={stepErr ?? undefined}>
-            {(a) => (
-              <TextInput
-                {...a}
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={11}
-              />
-            )}
-          </Field>
-          <Button type="submit" loading={busy}>
+          <p className="mb-2 mt-0 font-bold">{t('stepUp.code')}</p>
+          <OtpBoxes
+            spread
+            autoFocus
+            value={code}
+            onChange={setCode}
+            disabled={busy}
+            label={t('stepUp.code')}
+            invalid={!!stepErr}
+          />
+          {stepErr ? (
+            <p role="alert" className="mb-0 mt-2 font-semibold text-danger">
+              {stepErr}
+            </p>
+          ) : null}
+          <Button type="submit" loading={busy} disabled={code.length < 6} className="mt-3">
             {t('stepUp.submit')}
           </Button>
         </form>
