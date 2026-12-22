@@ -96,9 +96,7 @@ export function SideDrawer({
             <IconClose className="h-5 w-5" />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {children}
-        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer ? (
           <footer data-no-print className="border-t border-line px-5 py-4">
             {footer}
