@@ -1416,6 +1416,87 @@
         ]
       }
     },
+    "/v1/admin/settings/shipping": {
+      "get": {
+        "operationId": "AdminController_shippingSettingsGet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Distance shipping tariff as the owner entered it (empty until filled in)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Settings"
+        ]
+      },
+      "put": {
+        "operationId": "AdminController_shippingSettingsUpdate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShippingSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the distance shipping tariff; audited with before/after of changed fields",
+        "tags": [
+          "Admin Catalog",
+          "Admin Settings"
+        ]
+      }
+    },
+    "/v1/admin/settings/shipping/locate": {
+      "post": {
+        "operationId": "AdminController_shippingLocate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Find a typed address on the map (point is null when unknown or no map service is set)",
+        "tags": [
+          "Admin Catalog",
+          "Admin Settings"
+        ]
+      }
+    },
     "/v1/admin/users/{id}/reset-mfa": {
       "post": {
         "operationId": "AdminController_resetUserMfa",
@@ -1460,6 +1541,46 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Cart"
+        ]
+      }
+    },
+    "/v1/cart/merge": {
+      "post": {
+        "operationId": "CartController_merge",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fold the browser-held guest cart into the signed-in cart (quantities add up)",
         "tags": [
           "Cart"
         ]
@@ -1553,6 +1674,31 @@
             "bearer": []
           }
         ],
+        "tags": [
+          "Cart"
+        ]
+      }
+    },
+    "/v1/guest-cart/preview": {
+      "post": {
+        "operationId": "GuestCartController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CartLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Price and stock-check browser-held cart lines (informational, nothing is stored)",
         "tags": [
           "Cart"
         ]
@@ -4944,6 +5090,96 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "ShippingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Automatic fee on. Needs every figure below to take effect."
+          },
+          "originAddress": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "originLat": {
+            "type": "object",
+            "description": "Latitude of the dispatch point (Vietnam only)"
+          },
+          "originLng": {
+            "type": "object",
+            "description": "Longitude of the dispatch point (Vietnam only)"
+          },
+          "baseFeeVnd": {
+            "type": "object",
+            "description": "Fee charged for every delivery, VND"
+          },
+          "perKmVnd": {
+            "type": "object",
+            "description": "Fee per started kilometre, VND"
+          },
+          "maxKm": {
+            "type": "object",
+            "description": "Longest distance priced automatically, km"
+          },
+          "freeOverVnd": {
+            "type": "object",
+            "description": "Goods value (after discount) from which shipping is free, VND. Empty = never free"
+          },
+          "freeKmOverVnd": {
+            "type": "object",
+            "description": "Goods value (after discount) from which the first freeKm km are free, VND"
+          },
+          "freeKm": {
+            "type": "object",
+            "description": "Free kilometres for orders reaching freeKmOverVnd"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "GeocodeDto": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "address"
+        ]
+      },
+      "CartLineDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "variantId",
+          "quantity"
+        ]
+      },
+      "CartLinesDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "CartAddDto": {

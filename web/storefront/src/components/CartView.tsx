@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, EmptyState, Loader } from '@bizgo/ui-web';
-import type { Cart } from '@bizgo/contracts';
-import { browserApi } from '@/lib/api';
+import { loadCart, removeCartItem, setCartQuantity } from '@/lib/cart-store';
 import { formatVnd } from '@/lib/format';
 import { useLoad } from '@/lib/use-load';
 import { useNotify } from '@/lib/use-notify';
@@ -20,16 +19,26 @@ const SUM_ROW =
 
 export function CartView() {
   const t = useTranslations('cart');
-  const cart = useLoad(() => browserApi().cart.get());
+  // Signed-in: server cart. Signed-out: the browser-held guest cart, priced by the API (ADR-0032).
+  const cart = useLoad(() => loadCart());
   const notify = useNotify();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const reload = cart.reload;
 
-  async function run(id: string, fn: () => Promise<Cart>, done: 'cartUpdated' | 'cartRemoved') {
+  // a cart edited in another tab (guest) or by a sign-in elsewhere shows up here too
+  useEffect(() => {
+    const onStorage = () => reload();
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [reload]);
+
+  async function run(id: string, fn: () => Promise<void>, done: 'cartUpdated' | 'cartRemoved') {
     setBusyId(id);
     setActionError(null);
     try {
-      cart.setData(await fn());
+      await fn();
+      cart.setData(await loadCart());
       window.dispatchEvent(new Event(CART_CHANGED));
       notify.ok(done);
     } catch (e) {
@@ -42,7 +51,8 @@ export function CartView() {
 
   if (cart.loading) return <Loader />;
   if (cart.error) return <ApiErrorBox error={cart.error} next="/gio-hang" />;
-  const items = cart.data?.items ?? [];
+  const signedIn = cart.data?.signedIn ?? false;
+  const items = cart.data?.cart.items ?? [];
   if (items.length === 0) {
     return (
       <div className="mt-5">
@@ -118,12 +128,8 @@ export function CartView() {
                       disabled={busyId === i.id}
                       onBlur={(e) => {
                         const q = Number(e.target.value);
-                        if (q !== i.quantity && q > 0)
-                          void run(
-                            i.id,
-                            () => browserApi().cart.setQuantity(i.id, q),
-                            'cartUpdated',
-                          );
+                        if (q !== i.quantity && Number.isInteger(q) && q > 0 && q <= 100_000)
+                          void run(i.id, () => setCartQuantity(i, q, signedIn), 'cartUpdated');
                       }}
                       className="min-h-[40px] w-20 rounded-[9px] border border-line px-3 text-[14px]"
                     />
@@ -135,7 +141,7 @@ export function CartView() {
                     <Button
                       variant="secondary"
                       loading={busyId === i.id}
-                      onClick={() => run(i.id, () => browserApi().cart.remove(i.id), 'cartRemoved')}
+                      onClick={() => run(i.id, () => removeCartItem(i, signedIn), 'cartRemoved')}
                     >
                       {t('remove')}
                     </Button>
@@ -167,12 +173,17 @@ export function CartView() {
           </div>
           <p className="text-[12px] leading-[1.9] text-muted">{t('estimateNote')}</p>
           <Link
-            href="/thanh-toan"
+            href={signedIn ? '/thanh-toan' : `/dang-nhap?next=${encodeURIComponent('/thanh-toan')}`}
             aria-disabled={!canCheckout}
             className={`flex min-h-tap items-center justify-center rounded-control bg-green px-4 text-[12px] font-bold text-white hover:bg-green-deep ${canCheckout ? '' : 'pointer-events-none opacity-60'}`}
           >
-            {t('checkout')} →
+            {signedIn ? t('checkout') : t('checkoutGuest')} →
           </Link>
+          {signedIn ? null : (
+            <p role="note" className="mb-0 mt-3 text-[12px] leading-[1.7] text-muted">
+              {t('guestNote')}
+            </p>
+          )}
           <p className="mb-0 mt-3">
             <Link href="/danh-muc" className="text-[12px] font-semibold text-green">
               ← {t('continue')}

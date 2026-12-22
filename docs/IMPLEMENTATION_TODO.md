@@ -77,3 +77,13 @@ From now on each change is tracked as a Development Package (`docs/process/DEV_W
 - D20 (MFA recovery) is decided: ADR-0027 (OWNER reset of staff, break-glass CLI) and ADR-0031 (self-service recovery with a 48-hour wait and e-mail warning). See the "Authentication and credential rules" paragraph in `docs/BIZGO_MASTER_IMPLEMENTATION_SPEC.md`.
 - Built: staff accounts and forced password change (ADR-0019), SMTP delivery (ADR-0022), password reset needs the second factor (ADR-0028), 24-hour staff session (ADR-0029), password-strength meter on reset/change forms, six-box sign-in code step with auto-focus and recovery-code toggle, self-service MFA recovery (DP-014, `docs/dev-packages/DP-014-owner-mfa-self-recovery/`, IN_PROGRESS).
 - Not built: regenerate recovery codes while signed in; second-OWNER approval or backup e-mail for recovery; strength meter on the storefront register form; SMS delivery (D15).
+
+## Status addendum (2026-12-22) — guest cart
+- Built (DP-015, `docs/dev-packages/DP-015-guest-cart-login-at-checkout/`, IN_PROGRESS): signed-out cart kept in the browser, priced by the API (`POST /v1/guest-cart/preview`), merged into the account cart after sign-in (`POST /v1/cart/merge`), sign-in only at checkout (ADR-0032).
+- Not built: guest checkout, verified guest order tracking, cross-device guest cart.
+
+## Status addendum (2026-12-22) — shipping fee by distance
+- Built (DP-016, `docs/dev-packages/DP-016-auto-shipping-fee-by-distance/`, IN_PROGRESS): fee = base + per-km x km (road distance, straight-line fallback) from the owner's tariff; shown at checkout and on the order; staff only adjust by exception (ADR-0033).
+- Waiting on the owner (part of D05): tariff figures (base fee, fee per km, max km, optional free-ship threshold) and a confirmed shop point. Until saved, customers see "Báo sau khi xác nhận". Choose `GEO_PROVIDER` (osm for dev, goong + `GOONG_API_KEY` for production).
+- Not built: carrier API pricing, zone/weight/cold-chain surcharges.
+

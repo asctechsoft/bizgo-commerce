@@ -5,6 +5,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  Inject,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -22,11 +23,16 @@ import { RawResponse } from '../common/http';
 import type { AuthContext } from '../auth/auth.types';
 import {
   CurrentAuth,
+  Public,
   Realm,
   RequestMeta,
   RequireFreshMfa,
   RequirePermissions,
+  SkipCsrf,
 } from '../auth/decorators';
+import { SessionService } from '../auth/session.service';
+import { APP_CONFIG, type AppConfig } from '../config/env';
+import { RateLimiter } from '../infra/rate-limiter';
 import { CarriersService } from './carriers.service';
 import { CartService } from './cart.service';
 import { DashboardService } from './dashboard.service';
@@ -38,6 +44,7 @@ import {
   CarrierUpdateDto,
   CarriersQueryDto,
   CartAddDto,
+  CartLinesDto,
   CartPatchDto,
   CostCreateDto,
   DashboardQueryDto,
@@ -88,17 +95,75 @@ const IDEM = {
 
 // ───────────────────────────── customer: cart / checkout / orders ─────────────────────────────
 
+/**
+ * Guest cart support (ADR-0032). Signed-out visitors keep `{variantId, quantity}` in the browser;
+ * this endpoint only prices/stock-checks those lines for display. Stateless, public, rate limited.
+ */
+@ApiTags('Cart')
+@Public()
+@Realm('CUSTOMER')
+@Controller('v1/guest-cart')
+export class GuestCartController {
+  constructor(
+    private readonly cart: CartService,
+    private readonly limiter: RateLimiter,
+    private readonly sessions: SessionService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  @Post('preview')
+  @HttpCode(200)
+  @SkipCsrf()
+  @ApiOperation({
+    summary: 'Price and stock-check browser-held cart lines (informational, nothing is stored)',
+  })
+  async preview(@Body() dto: CartLinesDto, @RequestMeta() m: Meta) {
+    await this.limiter.consume(
+      `cart-preview:ip:${this.sessions.hashIp(m.ip) ?? 'unknown'}`,
+      300 * this.config.RATE_LIMIT_IP_MULTIPLIER,
+      600,
+    );
+    return this.cart.preview(dto.lines);
+  }
+}
+
 @ApiTags('Cart')
 @ApiBearerAuth()
 @Realm('CUSTOMER')
 @RequirePermissions('cart:own')
 @Controller('v1/cart')
 export class CartController {
-  constructor(private readonly cart: CartService) {}
+  constructor(
+    private readonly cart: CartService,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
   @Get()
   get(@CurrentAuth() a: AuthContext) {
     return this.cart.get(a.userId);
+  }
+
+  @Post('merge')
+  @HttpCode(200)
+  @ApiHeader(IDEM)
+  @ApiOperation({
+    summary: 'Fold the browser-held guest cart into the signed-in cart (quantities add up)',
+  })
+  async merge(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: CartLinesDto,
+    @Headers('idempotency-key') key: string | undefined,
+  ) {
+    const r = await this.idempotency.execute(
+      {
+        actorScope: a.userId,
+        scope: 'cart.merge',
+        key: requireKey(key),
+        requestHash: canonicalHash({ lines: dto.lines }),
+      },
+      async () => ({ status: 200, body: await this.cart.merge(a.userId, dto.lines) }),
+    );
+    return r.body;
   }
 
   @Post('items')

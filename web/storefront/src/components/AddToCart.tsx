@@ -5,9 +5,8 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@bizgo/ui-web';
 import type { PublicVariant } from '@bizgo/contracts';
-import { browserApi } from '@/lib/api';
+import { addToCart } from '@/lib/cart-store';
 import { formatVnd } from '@/lib/format';
-import { isUnauthenticated } from '@/lib/errors';
 import { flyToCart } from '@/lib/fly-to-cart';
 import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
@@ -17,7 +16,7 @@ import { CART_CHANGED } from './HeaderTools';
  * Price + variant chips + quantity stepper + add-to-cart. Price/stock are only DISPLAYED here;
  * the API re-validates everything on add, quote and order.
  */
-export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug: string }) {
+export function AddToCart({ variants }: { variants: PublicVariant[] }) {
   const t = useTranslations('product');
   const [variantId, setVariantId] = useState(variants[0]?.id ?? '');
   const variant = variants.find((v) => v.id === variantId) ?? variants[0];
@@ -49,7 +48,7 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
     setError(null);
     setDone(false);
     try {
-      await browserApi().cart.add(variant!.id, qty);
+      await addToCart(variant!.id, qty);
       setDone(true);
       flyToCart(from);
       window.dispatchEvent(new Event(CART_CHANGED));
@@ -164,21 +163,7 @@ export function AddToCart({ variants, slug }: { variants: PublicVariant[]; slug:
             </Link>
           </p>
         ) : null}
-        {error ? (
-          isUnauthenticated(error) ? (
-            <p role="alert" className="text-[13px]">
-              {t('loginToBuy')}{' '}
-              <Link
-                href={`/dang-nhap?next=${encodeURIComponent(`/san-pham/${slug}`)}`}
-                className="font-bold text-green underline"
-              >
-                {t('loginLink')}
-              </Link>
-            </p>
-          ) : (
-            <ApiErrorBox error={error} />
-          )
-        ) : null}
+        {error ? <ApiErrorBox error={error} /> : null}
       </div>
     </div>
   );

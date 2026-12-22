@@ -38,6 +38,21 @@ export class CartPatchDto {
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(100_000) quantity!: number;
 }
 
+export class CartLineDto {
+  @ApiProperty() @IsUUID() variantId!: string;
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(100_000) quantity!: number;
+}
+
+/** Guest cart lines kept in the browser (variant + quantity only; the server prices and checks stock). */
+export class CartLinesDto {
+  @ApiProperty({ type: [CartLineDto] })
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => CartLineDto)
+  lines!: CartLineDto[];
+}
+
 export class QuoteItemDto {
   @ApiProperty() @IsUUID() variantId!: string;
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(100_000) quantity!: number;

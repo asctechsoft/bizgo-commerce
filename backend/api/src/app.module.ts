@@ -11,12 +11,14 @@ import { AdminService } from './admin/admin.service';
 import { CustomersService } from './admin/customers.service';
 import { StaffService } from './admin/staff.service';
 import { StoreProfileService } from './admin/store-profile.service';
+import { ShippingSettingsService } from './admin/shipping-settings.service';
 import { AuthModule } from './auth/auth.module';
 import { CartService } from './commerce/cart.service';
 import {
   AdminCommerceController,
   CartController,
   CheckoutController,
+  GuestCartController,
   MeOrdersController,
   MeSupportController,
 } from './commerce/commerce.controllers';
@@ -27,6 +29,7 @@ import { RevenueService } from './commerce/revenue.service';
 import { OrdersService } from './commerce/orders.service';
 import { SupportService } from './commerce/support.service';
 import { QuoteService } from './commerce/quote.service';
+import { DistanceService } from './commerce/distance.service';
 import { SettingsService } from './commerce/settings.service';
 import { CategoriesAdminService } from './catalog/categories-admin.service';
 import { CarriersService } from './commerce/carriers.service';
@@ -60,6 +63,7 @@ export class AppModule implements NestModule {
         MeController,
         AdminController,
         CartController,
+        GuestCartController,
         CheckoutController,
         MeOrdersController,
         MeSupportController,
@@ -76,10 +80,12 @@ export class AppModule implements NestModule {
         AdminService,
         StaffService,
         StoreProfileService,
+        ShippingSettingsService,
         CustomersService,
         SettingsService,
         InventoryService,
         QuoteService,
+        DistanceService,
         CartService,
         OrdersService,
         DashboardService,

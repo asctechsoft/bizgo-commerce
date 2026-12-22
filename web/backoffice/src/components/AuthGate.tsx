@@ -26,6 +26,7 @@ import { Button, ErrorState, Field, Loader, TextInput } from '@bizgo/ui-web';
 import { backofficeApi, errorKey } from '@/lib/api';
 import { useNotify } from '@/lib/use-notify';
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { ConfirmDialog } from './ConfirmDialog';
 import { PasswordInput } from './PasswordInput';
 import { ShellSkeleton } from './ShellSkeleton';
 
@@ -56,6 +57,8 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
   const [session, setSession] = useState<SessionView | null>(null);
   const [failure, setFailure] = useState<{ key: string; requestId?: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,18 +80,36 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
     void load();
   }, [load]);
 
-  const logout = useCallback(async () => {
+  const doLogout = useCallback(async () => {
+    setLoggingOut(true);
     try {
       await api.auth.logout();
       notify.ok('logoutOk');
     } catch (e) {
       notify.fail(e);
     } finally {
+      setConfirmingLogout(false);
+      setLoggingOut(false);
       router.replace(LOGIN_PATH[realm]);
     }
   }, [api, realm, router, notify]);
 
+  // Every "Đăng xuất" button asks first; nothing signs out on a single click.
+  const logout = useCallback(async () => setConfirmingLogout(true), []);
+
   const t = useTranslations();
+  const logoutDialog = confirmingLogout ? (
+    <ConfirmDialog
+      title={t('common.logoutConfirmTitle')}
+      confirmLabel={t('common.logout')}
+      cancelLabel={t('common.logoutStay')}
+      busy={loggingOut}
+      onConfirm={() => void doLogout()}
+      onCancel={() => setConfirmingLogout(false)}
+    >
+      {t('common.logoutConfirmText')}
+    </ConfirmDialog>
+  ) : null;
   if (loading) {
     return realm === 'ADMIN' ? (
       <ShellSkeleton label={t('common.loading')} brandSub={t('nav.brandSub')} />
@@ -112,19 +133,32 @@ export function AuthGate({ realm, children }: { realm: BackRealm; children: Reac
   // A temporary password (new account or reset by the owner) must be replaced before anything else,
   // MFA enrolment included. The API refuses every other call until then.
   if (session.user.mustChangePassword) {
-    return <ForcedPasswordPanel api={api} onDone={() => void load()} onLogout={logout} />;
+    return (
+      <>
+        <ForcedPasswordPanel api={api} onDone={() => void load()} onLogout={logout} />
+        {logoutDialog}
+      </>
+    );
   }
   if (session.mfa.required && !session.mfa.verified) {
     return (
-      <MfaPanel
-        api={api}
-        enrolled={session.mfa.enrolled}
-        onDone={() => void load()}
-        onLogout={logout}
-      />
+      <>
+        <MfaPanel
+          api={api}
+          enrolled={session.mfa.enrolled}
+          onDone={() => void load()}
+          onLogout={logout}
+        />
+        {logoutDialog}
+      </>
     );
   }
-  return <SessionCtx.Provider value={{ session, api, logout }}>{children}</SessionCtx.Provider>;
+  return (
+    <SessionCtx.Provider value={{ session, api, logout }}>
+      {children}
+      {logoutDialog}
+    </SessionCtx.Provider>
+  );
 }
 
 export function Shell({ title, children }: { title: string; children: ReactNode }) {

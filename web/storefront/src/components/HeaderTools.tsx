@@ -5,11 +5,16 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { browserApi } from '@/lib/api';
+import { markSignedIn, mergeGuestCart } from '@/lib/cart-store';
 import { CART_TARGET_ATTR } from '@/lib/fly-to-cart';
+import { CART_CHANGED, guestCount, watchOtherTabs } from '@/lib/guest-cart';
 
-export const CART_CHANGED = 'bizgo:cart-changed';
+export { CART_CHANGED };
 
-/** Header cart count + account link. Everything comes from the API (401 = signed out, count hidden). */
+/**
+ * Header cart count + account link. Signed-out visitors see their browser-held cart count; signed-in
+ * customers see the server cart (and any guest lines are folded in first, whichever way they signed in).
+ */
 export function HeaderTools() {
   const t = useTranslations('header');
   const pathname = usePathname() ?? '/';
@@ -18,22 +23,37 @@ export function HeaderTools() {
 
   useEffect(() => {
     let alive = true;
-    const load = () => {
+    const load = async () => {
       const api = browserApi();
-      api.cart
-        .get()
-        .then((c) => alive && setCount(c.items.reduce((s, i) => s + i.quantity, 0)))
-        .catch(() => alive && setCount(null));
-      api.auth
-        .session()
-        .then((s) => alive && setName(s.user.displayName))
-        .catch(() => alive && setName(null));
+      let displayName: string | null = null;
+      try {
+        displayName = (await api.auth.session()).user.displayName;
+      } catch {
+        /* signed out (or session check failed) */
+      }
+      markSignedIn(displayName !== null);
+      if (!alive) return;
+      setName(displayName);
+      if (displayName === null) {
+        setCount(guestCount()); // guest cart is held in this browser
+        return;
+      }
+      await mergeGuestCart();
+      try {
+        const c = await api.cart.get();
+        if (alive) setCount(c.items.reduce((n, i) => n + i.quantity, 0));
+      } catch {
+        if (alive) setCount(null);
+      }
     };
-    load();
-    window.addEventListener(CART_CHANGED, load);
+    const onChange = () => void load();
+    onChange();
+    const stopTabs = watchOtherTabs();
+    window.addEventListener(CART_CHANGED, onChange);
     return () => {
       alive = false;
-      window.removeEventListener(CART_CHANGED, load);
+      stopTabs();
+      window.removeEventListener(CART_CHANGED, onChange);
     };
   }, [pathname]);
 

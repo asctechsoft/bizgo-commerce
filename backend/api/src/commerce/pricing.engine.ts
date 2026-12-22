@@ -1,4 +1,5 @@
 import type { ErrorCode } from '@bizgo/shared';
+import type { ShippingBreakdown, ShippingReason } from './shipping-fee';
 
 /**
  * Pure checkout-quote engine (ADR-0010). No I/O: everything it needs is passed in, so it is unit-tested
@@ -37,7 +38,8 @@ export interface QuoteLineInput {
 
 export interface QuotePolicy {
   appEnv: string;
-  shippingPolicy: 'BLOCK' | 'MANUAL_QUOTE';
+  /** DISTANCE = the owner's tariff prices the fee from the distance (ADR-0033). */
+  shippingPolicy: 'BLOCK' | 'MANUAL_QUOTE' | 'DISTANCE';
   taxPolicy: 'UNDETERMINED' | 'INCLUSIVE' | 'EXEMPT';
   allowedProvinces: string[];
   chilledProvinces: string[];
@@ -67,6 +69,10 @@ export interface QuoteResult {
   promoCode: string | null;
   shippingFeeVnd: bigint | null;
   shippingNote: 'MANUAL_QUOTE' | null;
+  /** Distance behind an automatic fee (set by the quote service, not by computeQuote). */
+  shipping: ShippingBreakdown | null;
+  /** Why an automatic policy could not price the fee (the fee then stays a manual quote). */
+  shippingReason: ShippingReason | null;
   totalVnd: bigint | null;
   canPlaceOrder: boolean;
   blockers: QuoteBlocker[];
@@ -194,8 +200,11 @@ export function computeQuote(
     subtotalVnd: subtotal,
     discountVnd: 0n,
     promoCode: null,
-    shippingFeeVnd: null, // never fabricated: carrier pricing is blocked on D05
-    shippingNote: policy.shippingPolicy === 'MANUAL_QUOTE' ? 'MANUAL_QUOTE' : null,
+    shippingFeeVnd: null, // never fabricated: only the owner's tariff may price it (quote service, ADR-0033)
+    // DISTANCE starts as a manual quote and is upgraded once a distance is known and inside the maximum
+    shippingNote: policy.shippingPolicy === 'BLOCK' ? null : 'MANUAL_QUOTE',
+    shipping: null,
+    shippingReason: null,
     totalVnd: canPlaceOrder ? subtotal : null,
     canPlaceOrder,
     blockers,

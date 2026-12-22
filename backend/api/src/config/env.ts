@@ -47,6 +47,14 @@ const schema = z.object({
   ADMIN_BASE_URL: blank,
   /** Waiting period before a self-service second-factor recovery can be completed (ADR-0031). */
   MFA_RECOVERY_DELAY_HOURS: z.coerce.number().int().min(1).max(168).default(48),
+  /**
+   * Where shipping distances and typed-address positions come from (ADR-0033). `none` = no external call: a distance
+   * exists only when the customer pinned the address, measured in a straight line. `osm` = OSRM routing + Nominatim
+   * search on the public servers (free, fair-use: development/demo, not a launch plan). `goong` = Goong, needs the
+   * server-side GOONG_API_KEY (not the domain-restricted browser key).
+   */
+  GEO_PROVIDER: z.enum(['none', 'osm', 'goong']).default('none'),
+  GOONG_API_KEY: blank,
   DEV_OTP_CONSOLE: bool,
   SEED_TEST_FIXTURES: bool,
   NEXT_PUBLIC_DEMO_FIXTURES: bool,

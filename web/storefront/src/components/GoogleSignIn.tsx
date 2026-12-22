@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Button, ErrorState } from '@bizgo/ui-web';
 import { ApiError } from '@bizgo/contracts';
 import { browserApi } from '@/lib/api';
+import { afterSignIn } from '@/lib/cart-store';
 import { errorKey } from '@/lib/errors';
 import {
   classifyGoogleError,
@@ -63,6 +64,7 @@ export function GoogleSignIn() {
     });
     void forgetFirebaseSession();
     notify.ok('loginOk', { name: r.user.displayName });
+    await afterSignIn(notify);
     // only same-site relative paths are honoured (no open redirect)
     const next = new URLSearchParams(window.location.search).get('next');
     router.push(next && /^\/(?!\/)/.test(next) ? next : '/tai-khoan');

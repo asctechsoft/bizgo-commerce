@@ -105,7 +105,7 @@ Authorization MUST check identity + role + resource owner/org + factory assignme
 | Catalog | Category/product/SKU CRUD, moderation/publish gate, image metadata, SEO slug/search aliases |
 | Pricing | Server-side customer/tier price resolution, discount rule and pricing snapshot; no cost field exposure |
 | Inventory | Stock ledger, warehouse/lot, quality block, reservation TTL, atomic available-stock checks |
-| Cart | Guest/session and customer cart, merge on login, validate quantity/SKU availability |
+| Cart | Guest cart kept in the browser (variant + quantity only, priced by `POST /v1/guest-cart/preview`) and customer cart on the server; merged on login (`POST /v1/cart/merge`); sign-in is required only at checkout (ADR-0032); validate quantity/SKU availability |
 | Checkout | Validate address/storage/region, shipping and SKU, calculate server quote with version/expiration |
 | Orders | Atomic order creation, transitions, cancellation policy, snapshot, idempotency, timeline |
 | Payments | COD/transfer status, manual verified matching, gateway intent and signed webhook later, refund |
@@ -121,7 +121,7 @@ Authorization MUST check identity + role + resource owner/org + factory assignme
 ### FLOW A — B2C catalog → COD/transfer order
 1. Public catalog returns only eligible listing/SKU availability. PDP selection triggers server price/availability response.
 2. Guest/customer adds SKU qty to cart. Cart persists via server/session; any cart totals are informational, not final.
-3. `POST /v1/checkout/quote`: validate actor, contact/address, destination, variant publication, min/max quantity, storage class, carrier/region, promotion; compute exact line totals, discount, applicable tax policy, shipping estimate. Return quote ID/version/TTL, line snapshots, blocked reasons. If carrier pricing undecided, do not fabricate rate; require manual quote or prevent checkout based on configured policy.
+3. `POST /v1/checkout/quote`: validate actor, contact/address, destination, variant publication, min/max quantity, storage class, carrier/region, promotion; compute exact line totals, discount, applicable tax policy, shipping estimate. Return quote ID/version/TTL, line snapshots, blocked reasons. If carrier pricing undecided, do not fabricate rate; require manual quote or prevent checkout based on configured policy. When the owner has saved a complete distance tariff (ADR-0033), the quote computes the shipping fee from the shop-to-address distance instead; the distance is measured when the quote is made and stored in it, and the order re-prices from that stored distance.
 4. Client confirms quote and sends `POST /v1/orders` with `Idempotency-Key`, quote ID/version and accepted totals; backend recalculates/revalidates and rejects changed quote with `PRICE_CHANGED`/`OUT_OF_STOCK`/`DELIVERY_UNSUPPORTED`.
 5. In one PostgreSQL transaction, atomically reserve qualified stock, create order+line snapshots, payment record `PENDING`, order events, idempotency record and transactional outbox. Concurrency 2 buyers / stock 1 yields 1 successful reservation, 1 conflict.
 6. COD order is **not paid** at creation. Manual bank transfer creates `AWAITING_VERIFICATION`; finance matches amount/reference and records actor/evidence. No client-confirmed paid state.

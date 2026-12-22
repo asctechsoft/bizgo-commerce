@@ -87,6 +87,8 @@ export function AddressForm({
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  /** What the last map pick could not fill in, so the customer knows to choose it by hand. */
+  const [pickGap, setPickGap] = useState<string[]>([]);
   const [apiError, setApiError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -107,6 +109,7 @@ export function AddressForm({
         : null,
     );
     setErrors({});
+    setPickGap([]);
     setApiError(null);
     // only when a different address (or none) is selected
   }, [editingId]);
@@ -127,6 +130,14 @@ export function AddressForm({
       ...(parsed.detail ? { detail: parsed.detail } : {}),
     }));
     setPin({ lat: prefill.lat, lng: prefill.lng });
+    setPickGap(
+      [
+        parsed.province ? null : 'province',
+        parsed.district ? null : 'district',
+        parsed.ward ? null : 'ward',
+        parsed.detail ? null : 'detail',
+      ].filter((x): x is string => x !== null),
+    );
     setErrors({});
     // react to a new confirmation only
   }, [prefill?.nonce, tree]);
@@ -238,6 +249,15 @@ export function AddressForm({
           </span>
         ) : null}
       </div>
+      {pickGap.length > 0 ? (
+        <p
+          role="alert"
+          className="mb-3 mt-0 rounded-control border border-orange bg-[#fff6ec] p-2.5 text-[12px] leading-snug text-orange-deep"
+        >
+          <b>{t('pickGapTitle')}</b>{' '}
+          {t('pickGapText', { fields: pickGap.map((k) => t(k)).join(', ') })}
+        </p>
+      ) : null}
       {apiError ? <ApiErrorBox error={apiError} /> : null}
       <div className={apiError ? 'mt-4' : ''}>
         {text('receiverName', 100, { autoComplete: 'name' })}

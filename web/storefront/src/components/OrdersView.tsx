@@ -14,6 +14,7 @@ import { useLoad } from '@/lib/use-load';
 import { useNotify } from '@/lib/use-notify';
 import { ApiErrorBox } from './ApiErrorBox';
 import { CART_CHANGED } from './HeaderTools';
+import { ShippingInfo } from './ShippingInfo';
 
 const GROUP_TONE: Record<OrderGroup, string> = {
   pending: 'bg-[#fff1e6] text-orange-deep',
@@ -779,6 +780,13 @@ export function OrderDetailView({ id }: { id: string }) {
                 </>
               ) : null}
             </dl>
+            <ShippingInfo
+              distanceM={o.shippingDistanceM}
+              billedKm={o.shippingBilledKm}
+              source={o.shippingDistanceSource}
+              estimated={o.shippingEstimated}
+              manual={o.shippingNote === 'MANUAL_QUOTE'}
+            />
             <div className="mt-2 flex items-center justify-between rounded-[10px] bg-green-mint p-3">
               <b>{t('grandTotal')}</b>
               <b className="text-[18px] text-green">{formatVnd(o.totalVnd)}</b>

@@ -37,6 +37,38 @@ describe('photonHit', () => {
     });
   });
 
+  it('finds the district from a ward when the map gives none (OSM after the 2025 reform)', async () => {
+    const tree = await loadDivisions();
+    const parsed = parsePlace(
+      [
+        { long_name: 'Vincom Center' },
+        { long_name: '119 Đường Trần Duy Hưng' },
+        { long_name: 'Tổ dân phố 26' },
+        { long_name: 'Yên Hoà' },
+        { long_name: 'Hà Nội' },
+      ],
+      tree,
+    );
+    expect(parsed).toMatchObject({
+      province: 'Hà Nội',
+      district: 'Quận Cầu Giấy',
+      ward: 'Phường Yên Hoà',
+    });
+    expect(parsed.detail).toContain('119 Đường Trần Duy Hưng');
+    expect(parsed.detail).not.toContain('Yên Hoà');
+  });
+
+  it('leaves district and ward empty when the ward name is shared by several districts', async () => {
+    const tree = await loadDivisions();
+    const parsed = parsePlace(
+      [{ long_name: '5 Phố A' }, { long_name: 'Phường 1' }, { long_name: 'Hồ Chí Minh' }],
+      tree,
+    );
+    expect(parsed.province).toBe('Hồ Chí Minh');
+    expect(parsed.district).toBeUndefined();
+    expect(parsed.ward).toBeUndefined();
+  });
+
   it('keeps a landmark name only when there is no street', () => {
     const hit = photonHit(feature({ type: 'locality', name: 'Royal City', city: 'Hà Nội' }));
     expect(hit.components.map((c) => c.long_name)).toEqual(['Royal City', 'Hà Nội']);

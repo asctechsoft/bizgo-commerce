@@ -126,6 +126,29 @@ export function parsePlace(
       firstAt = Math.min(firstAt, ward.at);
     }
   }
+  if (!district) {
+    // Since the 2025 reform, OpenStreetMap names the ward right under the province and gives no district
+    // ("..., Yên Hoà, Hà Nội"). Read ONLY the component just below the province, and only when that ward name
+    // belongs to exactly one district: a street called like a ward, or a name shared by several districts, must
+    // not pick a district for the customer.
+    const at = province.at - 1;
+    const name = names[at];
+    if (name !== undefined && !used.has(at) && !DISTRICT_KIND.test(plain(name))) {
+      const hits = province.item.d.flatMap((d) => {
+        const w = matchName(d.w, name);
+        // an explicit "Phường"/"Xã" in the map's name must agree with the dataset's kind ("Phường X" is not "Xã X")
+        const kind = /^(phuong|xa|thi tran)\b/.exec(plain(name))?.[1];
+        return w && (!kind || plain(w).startsWith(kind)) ? [{ d, w }] : [];
+      });
+      const only = hits.length === 1 ? hits[0] : undefined;
+      if (only) {
+        used.add(at);
+        out.district = only.d.n;
+        out.ward = only.w;
+        firstAt = Math.min(firstAt, at);
+      }
+    }
+  }
   const detail = names
     .slice(0, firstAt)
     .filter((name, i) => !used.has(i) && !NOT_STREET.test(plain(name)))

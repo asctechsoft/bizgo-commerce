@@ -32,7 +32,7 @@ import { CartService } from './cart.service';
 import { InventoryService } from './inventory.service';
 import { OrderEventsService } from './order-events.service';
 import { PromotionsService } from './promotions.service';
-import { QuoteService } from './quote.service';
+import { QuoteService, type StoredDistance } from './quote.service';
 import { SettingsService } from './settings.service';
 
 const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -67,6 +67,11 @@ export interface OrderSummaryDto {
   totalVnd: number;
   shippingFeeVnd: number | null;
   shippingNote: 'MANUAL_QUOTE' | null;
+  /** Distance behind an automatic fee (ADR-0033); all null for a manual fee. */
+  shippingDistanceM: number | null;
+  shippingBilledKm: number | null;
+  shippingDistanceSource: 'ROAD' | 'STRAIGHT_LINE' | null;
+  shippingEstimated: boolean | null;
   isTest: boolean;
   createdAt: Date;
 }
@@ -219,6 +224,8 @@ export class OrdersService {
       lines: { variantId: string; unitPriceVnd: number | null }[];
       totalVnd: number | null;
       promoCode?: string | null;
+      /** Distance measured when the quote was made; the fee is re-priced from it, never from a map call here. */
+      distance?: StoredDistance | null;
     };
 
     // Re-price and re-validate EVERYTHING inside the transaction (never trust the accepted totals).
@@ -226,6 +233,7 @@ export class OrdersService {
       items: snapshot.items,
       addressId: quote.addressId,
       promoCode: snapshot.promoCode ?? null,
+      distance: snapshot.distance ?? null,
     });
     const r = built.result;
     if (!r.canPlaceOrder) {
@@ -252,6 +260,8 @@ export class OrdersService {
         items: snapshot.items,
         addressId: quote.addressId,
         promoCode: snapshot.promoCode ?? null,
+        // no map call while this transaction is open: a changed pin/shop position just yields a manual-fee quote
+        distance: snapshot.distance ?? null,
       });
       throw new AppError('PRICE_CHANGED', 'Giá đã thay đổi. Vui lòng xem lại và xác nhận.', [
         { newQuoteId: fresh.quoteId, newQuoteVersion: fresh.version, newTotalVnd: fresh.totalVnd },
@@ -309,7 +319,10 @@ export class OrdersService {
         } as Prisma.InputJsonValue,
         subtotalVnd: r.subtotalVnd as bigint,
         discountVnd: r.discountVnd,
-        shippingFeeVnd: null,
+        shippingFeeVnd: r.shippingFeeVnd,
+        shippingDistanceM: r.shipping?.distanceM ?? null,
+        shippingDistanceSource: r.shipping?.source ?? null,
+        shippingDistanceEstimated: r.shipping ? r.shipping.estimated : null,
         totalVnd: r.totalVnd as bigint,
         isTest: variants.some((v) => v.isTest),
         quoteId: quote.id,
@@ -418,8 +431,12 @@ export class OrdersService {
       paymentStatus: 'PENDING',
       paymentMethod: orderRow.paymentMethod,
       totalVnd: vndToJson(orderRow.totalVnd),
-      shippingFeeVnd: null,
-      shippingNote: 'MANUAL_QUOTE',
+      shippingFeeVnd: r.shippingFeeVnd === null ? null : vndToJson(r.shippingFeeVnd),
+      shippingNote: r.shippingFeeVnd === null ? 'MANUAL_QUOTE' : null,
+      shippingDistanceM: r.shipping?.distanceM ?? null,
+      shippingBilledKm: r.shipping?.billedKm ?? null,
+      shippingDistanceSource: r.shipping?.source ?? null,
+      shippingEstimated: r.shipping ? r.shipping.estimated : null,
       isTest: orderRow.isTest,
       createdAt: orderRow.createdAt,
     };
@@ -664,7 +681,14 @@ export class OrdersService {
       const total = o.subtotalVnd - o.discountVnd + fee;
       await tx.order.update({
         where: { id: o.id },
-        data: { shippingFeeVnd: fee, totalVnd: total },
+        // a hand-set fee is no longer "distance x tariff": drop the distance so the screens do not claim it is
+        data: {
+          shippingFeeVnd: fee,
+          totalVnd: total,
+          shippingDistanceM: null,
+          shippingDistanceSource: null,
+          shippingDistanceEstimated: null,
+        },
       });
       await tx.payment.updateMany({
         where: { orderId: o.id, status: 'PENDING' },
@@ -677,7 +701,11 @@ export class OrdersService {
           action: 'order.shipping_fee_set',
           entityType: 'order',
           entityId: o.id,
-          before: { shippingFeeVnd: o.shippingFeeVnd, totalVnd: o.totalVnd },
+          before: {
+            shippingFeeVnd: o.shippingFeeVnd,
+            totalVnd: o.totalVnd,
+            shippingDistanceM: o.shippingDistanceM,
+          },
           after: { shippingFeeVnd: fee, totalVnd: total },
           requestId,
           ipHash: actor.ipHash ?? null,
@@ -747,6 +775,14 @@ export class OrdersService {
       totalVnd: vndToJson(o.totalVnd),
       shippingFeeVnd: o.shippingFeeVnd === null ? null : vndToJson(o.shippingFeeVnd),
       shippingNote: o.shippingFeeVnd === null ? 'MANUAL_QUOTE' : null,
+      shippingDistanceM: o.shippingDistanceM,
+      shippingBilledKm:
+        o.shippingDistanceM === null ? null : Math.max(1, Math.ceil(o.shippingDistanceM / 1000)),
+      shippingDistanceSource:
+        o.shippingDistanceSource === 'ROAD' || o.shippingDistanceSource === 'STRAIGHT_LINE'
+          ? o.shippingDistanceSource
+          : null,
+      shippingEstimated: o.shippingDistanceEstimated,
       isTest: o.isTest,
       createdAt: o.createdAt,
     };

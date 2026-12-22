@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../infra/prisma.service';
 import type { QuotePolicy } from './pricing.engine';
+import { tariffFromSettings, type ShippingTariff } from './shipping-fee';
 import { Inject } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/env';
 import type { Prisma } from '@bizgo/db';
@@ -35,8 +36,11 @@ export class SettingsService {
   async commerce(db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<{
     policy: QuotePolicy;
     flags: CommerceFlags;
+    /** Owner's distance tariff when automatic shipping fees are on and fully filled in (ADR-0033). */
+    tariff: ShippingTariff | null;
   }> {
-    const m = await this.load(db, ['checkout.', 'delivery.', 'flags.']);
+    const m = await this.load(db, ['checkout.', 'delivery.', 'flags.', 'shipping.']);
+    const tariff = tariffFromSettings((k) => m.get(k));
     const str = <T extends string>(k: string, allowed: readonly T[], fallback: T): T => {
       const v = m.get(k);
       return typeof v === 'string' && (allowed as readonly string[]).includes(v)
@@ -52,7 +56,10 @@ export class SettingsService {
     return {
       policy: {
         appEnv: this.config.APP_ENV,
-        shippingPolicy: str('checkout.shipping_policy', ['BLOCK', 'MANUAL_QUOTE'], 'BLOCK'),
+        // A complete, enabled tariff answers D05 (shipping fee): the fee is then computed from the distance.
+        shippingPolicy: tariff
+          ? 'DISTANCE'
+          : str('checkout.shipping_policy', ['BLOCK', 'MANUAL_QUOTE'], 'BLOCK'),
         taxPolicy: str(
           'checkout.tax_policy',
           ['UNDETERMINED', 'INCLUSIVE', 'EXEMPT'],
@@ -66,6 +73,7 @@ export class SettingsService {
         bankTransferEnabled: bool('flags.bank_transfer_enabled'),
         quoteTtlSeconds: typeof ttl === 'number' && ttl >= 60 && ttl <= 86_400 ? ttl : 900,
       },
+      tariff,
     };
   }
 }

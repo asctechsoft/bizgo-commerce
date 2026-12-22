@@ -74,6 +74,7 @@ function Detail() {
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [flash, setFlash] = useState(false);
+  const [adjustFee, setAdjustFee] = useState(false);
   const [cancelReason, setCancelReason] = useState('OUT_OF_STOCK');
   const [carriers, setCarriers] = useState<Carrier[] | null>(null);
   const key = useRef<{ id: string; key: string } | null>(null);
@@ -348,6 +349,16 @@ function Detail() {
                         : vnd(o.shippingFeeVnd ?? 0)}
                     </dd>
                   </div>
+                  {o.shippingDistanceM !== null && o.shippingBilledKm !== null ? (
+                    <p className="m-0 text-right text-[12px] text-muted">
+                      {t('shipDistance', {
+                        km: Math.round(o.shippingDistanceM / 100) / 10,
+                        billed: o.shippingBilledKm,
+                      })}
+                      {o.shippingDistanceSource === 'STRAIGHT_LINE' ? ` ${t('shipStraight')}` : ''}
+                      {o.shippingEstimated ? ` ${t('shipEstimated')}` : ''}
+                    </p>
+                  ) : null}
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted">{t('discount')}</dt>
                     <dd className="m-0 font-semibold">
@@ -550,7 +561,16 @@ function Detail() {
                     </form>
                   ) : null}
 
-                  {canFee ? (
+                  {canFee && o.shippingDistanceM !== null && !adjustFee ? (
+                    <div className="mt-4 rounded-control border border-line p-3">
+                      <b>{t('shippingFeeTitle')}</b>
+                      <p className="mb-2 mt-1 text-[13px] text-muted">{t('shippingAutoNote')}</p>
+                      <Button type="button" variant="ghost" onClick={() => setAdjustFee(true)}>
+                        {t('shippingAdjust')}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {canFee && (o.shippingDistanceM === null || adjustFee) ? (
                     <form
                       onSubmit={fee}
                       noValidate

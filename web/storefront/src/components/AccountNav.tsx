@@ -3,9 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { browserApi } from '@/lib/api';
-import { useNotify } from '@/lib/use-notify';
-import { CART_CHANGED } from './HeaderTools';
+import { useLogoutConfirm } from './LogoutConfirm';
 
 const ITEMS = [
   { href: '/tai-khoan', key: 'overview', exact: true },
@@ -16,9 +14,9 @@ const ITEMS = [
 /** Prototype `.account-nav`: sidebar on desktop, horizontal strip on phones. */
 export function AccountNav() {
   const t = useTranslations('account.nav');
-  const notify = useNotify();
   const pathname = usePathname();
   const router = useRouter();
+  const logout = useLogoutConfirm(() => router.push('/dang-nhap'));
   const item = 'block whitespace-nowrap rounded-[10px] px-3 py-3 text-left text-[12px]';
   return (
     <nav
@@ -41,20 +39,11 @@ export function AccountNav() {
       <button
         type="button"
         className={`${item} text-[#53695b] hover:bg-green-mint hover:text-green`}
-        onClick={async () => {
-          try {
-            await browserApi().auth.logout();
-            notify.ok('logoutOk');
-          } catch (e) {
-            notify.fail(e);
-          } finally {
-            window.dispatchEvent(new Event(CART_CHANGED));
-            router.push('/dang-nhap');
-          }
-        }}
+        onClick={logout.ask}
       >
         {t('logout')}
       </button>
+      {logout.dialog}
     </nav>
   );
 }

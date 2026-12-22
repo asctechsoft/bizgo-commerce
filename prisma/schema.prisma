@@ -721,6 +721,12 @@ model Order {
   discountVnd         BigInt        @default(0) @map("discount_vnd")
   /// null = shipping fee not determined (manual-quote policy); never 0 by default.
   shippingFeeVnd      BigInt?       @map("shipping_fee_vnd")
+  /// Distance behind an automatic fee (metres, shop to delivery point). null for manual fees (ADR-0033).
+  shippingDistanceM   Int?          @map("shipping_distance_m")
+  /// ROAD (routing service), STRAIGHT_LINE (fallback) or null. With ADDRESS_TEXT the point came from geocoding the typed address.
+  shippingDistanceSource String?    @map("shipping_distance_source")
+  /// true = the delivery point was found from the typed address (no pin), so the distance is an estimate.
+  shippingDistanceEstimated Boolean? @map("shipping_distance_estimated")
   totalVnd            BigInt        @map("total_vnd")
   isTest              Boolean       @default(false) @map("is_test")
   quoteId             String?       @map("quote_id") @db.Uuid

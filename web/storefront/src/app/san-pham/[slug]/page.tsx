@@ -94,7 +94,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           </p>
 
           {buyable.length > 0 ? (
-            <AddToCart variants={buyable} slug={product.slug} />
+            <AddToCart variants={buyable} />
           ) : (
             <>
               <p className="mt-5 text-lg font-extrabold text-orange-deep">

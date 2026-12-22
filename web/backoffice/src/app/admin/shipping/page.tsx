@@ -7,12 +7,13 @@ import { Badge, Button, EmptyState, Field, Skeleton, TextInput } from '@bizgo/ui
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
+import { ShippingTariffPanel } from '@/components/ShippingTariffPanel';
 import { useNotify } from '@/lib/use-notify';
 
 /** Shipping partners. Staff pick from this list when handing an order over; nothing is pre-filled. */
 function Shipping() {
   const t = useTranslations('carriers');
-  const { api } = useBackoffice();
+  const { api, session } = useBackoffice();
   const notify = useNotify();
   const [rows, setRows] = useState<Carrier[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -102,6 +103,7 @@ function Shipping() {
     <AdminShell>
       <h1 className="m-0 text-2xl font-extrabold">{t('title')}</h1>
       <p className="mb-0 mt-1 max-w-[70ch] text-[13px] text-muted">{t('intro')}</p>
+      {session.permissions.includes('settings:write') ? <ShippingTariffPanel /> : null}
 
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div aria-live="polite">

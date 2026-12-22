@@ -5,19 +5,31 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ApiError, NetworkError, type Address, type CheckoutQuote } from '@bizgo/contracts';
-import { Button, EmptyState, Field, Loader, TextInput } from '@bizgo/ui-web';
+import { Button, EmptyState, Loader, TextInput } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
+import { mergeGuestCart } from '@/lib/cart-store';
+import { isUnauthenticated } from '@/lib/errors';
 import { formatVnd, newIdempotencyKey } from '@/lib/format';
 import { useLoad } from '@/lib/use-load';
 import { useNotify } from '@/lib/use-notify';
 import { AddressForm } from './AddressForm';
 import { ApiErrorBox } from './ApiErrorBox';
+import { ShippingInfo } from './ShippingInfo';
 
 export function CheckoutView() {
   const t = useTranslations('checkout');
   const router = useRouter();
   const notify = useNotify();
-  const addresses = useLoad(() => browserApi().addresses.list());
+  // Checkout is the first step that needs an account (ADR-0032). Guest lines (e.g. after signing in from
+  // another tab) are folded into the server cart first, because the quote is computed from it.
+  const addresses = useLoad(async () => {
+    await mergeGuestCart();
+    return browserApi().addresses.list();
+  });
+  const needsLogin = isUnauthenticated(addresses.error);
+  useEffect(() => {
+    if (needsLogin) router.replace(`/dang-nhap?next=${encodeURIComponent('/thanh-toan')}`);
+  }, [needsLogin, router]);
   const [addressId, setAddressId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
@@ -91,7 +103,7 @@ export function CheckoutView() {
     }
   }
 
-  if (addresses.loading) return <Loader />;
+  if (addresses.loading || needsLogin) return <Loader />;
   if (addresses.error) return <ApiErrorBox error={addresses.error} next="/thanh-toan" />;
   const list: Address[] = addresses.data ?? [];
 
@@ -123,6 +135,11 @@ export function CheckoutView() {
                 <strong>{a.receiverName}</strong> · {a.phone}
                 <br />
                 {a.detail}, {a.ward}, {a.district}, {a.province}
+                {a.latitude === null ? (
+                  <span className="ml-2 inline-block rounded-full bg-[#fff6ec] px-2 py-0.5 text-[11px] font-bold text-orange-deep">
+                    {t('addressNoPin')}
+                  </span>
+                ) : null}
               </span>
             </label>
           ))}
@@ -187,7 +204,7 @@ export function CheckoutView() {
                 </li>
               ))}
             </ul>
-            <dl className="mb-0 mt-3 grid grid-cols-[1fr_auto] gap-y-1 text-[13px]">
+            <dl className="mb-0 mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 whitespace-nowrap text-[13px]">
               <dt>{t('subtotal')}</dt>
               <dd className="m-0 text-right">
                 {formatVnd(quote.subtotalVnd) ?? t('totalUndetermined')}
@@ -209,41 +226,50 @@ export function CheckoutView() {
                 {formatVnd(quote.totalVnd) ?? t('totalUndetermined')}
               </dd>
             </dl>
+            <ShippingInfo
+              distanceM={quote.shippingDistanceM}
+              billedKm={quote.shippingBilledKm}
+              source={quote.shippingDistanceSource}
+              estimated={quote.shippingEstimated}
+              reason={quote.shippingReason}
+              manual={quote.shippingNote === 'MANUAL_QUOTE'}
+            />
             <form
-              className="mt-3 flex items-end gap-2"
+              className="mt-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 setPromo(promoInput.trim() ? promoInput.trim().toUpperCase() : null);
               }}
             >
-              <div className="min-w-0 flex-1">
-                <Field id="promo" label={t('promoLabel')}>
-                  {(a) => (
-                    <TextInput
-                      {...a}
-                      value={promoInput}
-                      maxLength={40}
-                      autoComplete="off"
-                      onChange={(e) => setPromoInput(e.target.value)}
-                    />
-                  )}
-                </Field>
-              </div>
-              <Button type="submit" variant="secondary">
-                {t('promoApply')}
-              </Button>
-              {promo ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setPromo(null);
-                    setPromoInput('');
-                  }}
-                >
-                  {t('promoRemove')}
+              <label htmlFor="promo" className="mb-1.5 block text-[13px] font-semibold">
+                {t('promoLabel')}
+              </label>
+              <div className="flex items-stretch gap-2">
+                <TextInput
+                  id="promo"
+                  className="min-w-0 flex-1"
+                  value={promoInput}
+                  maxLength={40}
+                  autoComplete="off"
+                  onChange={(e) => setPromoInput(e.target.value)}
+                />
+                <Button type="submit" variant="secondary" className="shrink-0">
+                  {t('promoApply')}
                 </Button>
-              ) : null}
+                {promo ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="shrink-0"
+                    onClick={() => {
+                      setPromo(null);
+                      setPromoInput('');
+                    }}
+                  >
+                    {t('promoRemove')}
+                  </Button>
+                ) : null}
+              </div>
             </form>
             {quote.blockers.length > 0 ? (
               <div role="alert" className="mt-3 rounded-control bg-[#fdf2f1] p-3 text-[13px]">

@@ -1,10 +1,8 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { browserApi } from '@/lib/api';
-import { isUnauthenticated } from '@/lib/errors';
+import { addToCart } from '@/lib/cart-store';
 import { flyToCart } from '@/lib/fly-to-cart';
 import { useNotify } from '@/lib/use-notify';
 import { CART_CHANGED } from './HeaderTools';
@@ -30,8 +28,8 @@ function IconCart({ className }: { className?: string }) {
 
 /**
  * One-tap add from a catalogue card. Only rendered when the API says there is nothing to choose
- * (`product.quickAdd`: a single priced, in-stock pack). The API re-validates price/stock on add;
- * signed-out customers are sent to login and come back to this page.
+ * (`product.quickAdd`: a single priced, in-stock pack). Signed-out visitors keep the item in the
+ * browser-held cart (no login until checkout, ADR-0032); the API re-validates price/stock later.
  */
 export function QuickAddButton({
   variantId,
@@ -44,22 +42,16 @@ export function QuickAddButton({
 }) {
   const t = useTranslations('product');
   const notify = useNotify();
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function add(from: HTMLElement) {
     setBusy(true);
     try {
-      await browserApi().cart.add(variantId, quantity);
+      await addToCart(variantId, quantity);
       flyToCart(from);
       window.dispatchEvent(new Event(CART_CHANGED));
     } catch (e) {
-      if (isUnauthenticated(e)) {
-        const next = `${window.location.pathname}${window.location.search}`;
-        router.push(`/dang-nhap?next=${encodeURIComponent(next)}`);
-      } else {
-        notify.fail(e);
-      }
+      notify.fail(e);
     } finally {
       setBusy(false);
     }

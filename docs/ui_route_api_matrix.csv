@@ -2,8 +2,8 @@
 /,/,GET /v1/categories; GET /v1/products?featured=true; GET /v1/content/banners,public,"Hero, categories, products rendered from API, SEO and responsive",P0
 /catalog,/danh-muc,GET /v1/products; GET /v1/categories,public,URL-synced category/search/sort/page; empty/error/loading,P0
 /product/:id,/san-pham/[slug],GET /v1/products/:slug; GET /v1/variants/:id; GET /v1/pricing/quote,public,"SKU, accurate prices, stock, package, safe add-to-cart",P0
-/cart,/gio-hang,GET /v1/cart; POST/PATCH/DELETE /v1/cart/items,guest/customer,Cart persistent server side after login and server repricing,P0
-/checkout,/thanh-toan,POST /v1/checkout/quote; POST /v1/orders,guest/customer,"Address, shipping eligibility, server totals, idempotent order",P0
+/cart,/gio-hang,GET /v1/cart; POST/PATCH/DELETE /v1/cart/items; POST /v1/guest-cart/preview; POST /v1/cart/merge,guest/customer,"Guest cart kept in the browser and priced by the API; merged into the account cart on sign-in; server repricing (ADR-0032)",P0
+/checkout,/thanh-toan,POST /v1/checkout/quote; POST /v1/orders,customer (guests are sent to sign in),"Address, shipping eligibility, server totals incl. distance-based shipping fee (ADR-0033), idempotent order",P0
 /success,/dat-hang-thanh-cong,GET /v1/me/orders/:id or verified guest token,order owner,Real order id and authoritative payment state,P0
 /login,/dang-nhap,POST /v1/auth/login,public,Valid credentials/verification; rate limit; no demo login,P0
 /register,/dang-ky,POST /v1/auth/register,public,Verify identity and privacy consent,P0

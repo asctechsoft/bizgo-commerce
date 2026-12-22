@@ -49,6 +49,8 @@ import { StaffCreateDto, StaffUpdateDto } from './staff.dto';
 import { StaffService } from './staff.service';
 import { StoreProfileDto } from './store-profile.dto';
 import { StoreProfileService } from './store-profile.service';
+import { ShippingSettingsService } from './shipping-settings.service';
+import { GeocodeDto, ShippingSettingsDto } from './shipping-settings.dto';
 
 type Meta = { ip: string | null; ua: string | null; requestId: string };
 interface UploadedImage {
@@ -93,6 +95,7 @@ export class AdminController {
     private readonly staff: StaffService,
     private readonly customers: CustomersService,
     private readonly storeProfile: StoreProfileService,
+    private readonly shippingSettings: ShippingSettingsService,
   ) {}
 
   @Get('categories')
@@ -418,6 +421,42 @@ export class AdminController {
     @RequestMeta() m: Meta,
   ) {
     return this.storeProfile.update(a, dto, m);
+  }
+
+  @ApiTags('Admin Settings')
+  @Get('settings/shipping')
+  @RequirePermissions('settings:write')
+  @ApiOperation({
+    summary: 'Distance shipping tariff as the owner entered it (empty until filled in)',
+  })
+  shippingSettingsGet() {
+    return this.shippingSettings.get();
+  }
+
+  @ApiTags('Admin Settings')
+  @Put('settings/shipping')
+  @RequirePermissions('settings:write')
+  @ApiOperation({
+    summary: 'Replace the distance shipping tariff; audited with before/after of changed fields',
+  })
+  shippingSettingsUpdate(
+    @CurrentAuth() a: AuthContext,
+    @Body() dto: ShippingSettingsDto,
+    @RequestMeta() m: Meta,
+  ) {
+    return this.shippingSettings.update(a, dto, m);
+  }
+
+  @ApiTags('Admin Settings')
+  @Post('settings/shipping/locate')
+  @HttpCode(200)
+  @RequirePermissions('settings:write')
+  @ApiOperation({
+    summary:
+      'Find a typed address on the map (point is null when unknown or no map service is set)',
+  })
+  shippingLocate(@Body() dto: GeocodeDto) {
+    return this.shippingSettings.locate(dto.address);
   }
 
   @ApiTags('Admin Users')

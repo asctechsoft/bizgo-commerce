@@ -175,6 +175,26 @@ export interface StoreProfile {
   website: string;
 }
 
+/** Owner's distance shipping tariff (ADR-0033). Nothing is preset: every figure is typed by the owner. */
+export interface ShippingSettings {
+  enabled: boolean;
+  originAddress: string;
+  originLat: number | null;
+  originLng: number | null;
+  baseFeeVnd: number | null;
+  perKmVnd: number | null;
+  maxKm: number | null;
+  freeOverVnd: number | null;
+  freeKmOverVnd: number | null;
+  freeKm: number | null;
+  /** Switched on AND complete: only then are fees computed. */
+  active: boolean;
+  /** Map service for distance lookups; `none` = straight line from pinned addresses only. */
+  geoProvider: 'none' | 'osm' | 'goong';
+}
+
+export type ShippingSettingsInput = Omit<ShippingSettings, 'active' | 'geoProvider'>;
+
 export interface StaffUser {
   id: string;
   email: string | null;
@@ -336,6 +356,23 @@ export interface Cart {
   note: 'ESTIMATE_ONLY';
 }
 
+/** One browser-held guest cart line (the server prices it; see ADR-0032). */
+export interface CartLine {
+  variantId: string;
+  quantity: number;
+}
+
+/** Priced view of a guest cart; `missingVariantIds` are lines the catalogue no longer sells. */
+export interface CartPreview extends Cart {
+  missingVariantIds: string[];
+}
+
+export interface CartMergeResult {
+  cart: Cart;
+  merged: number;
+  skipped: { variantId: string; message: string }[];
+}
+
 export interface QuoteBlocker {
   code: ErrorCode;
   variantId?: string;
@@ -362,6 +399,16 @@ export interface CheckoutQuote {
   promoCode: string | null;
   shippingFeeVnd: number | null;
   shippingNote: 'MANUAL_QUOTE' | null;
+  /** Distance behind an automatic fee (ADR-0033); null for a manual quote. */
+  shippingDistanceM: number | null;
+  /** Whole kilometres billed (distance rounded up, minimum 1). */
+  shippingBilledKm: number | null;
+  /** ROAD = measured on the road network; STRAIGHT_LINE = fallback, shorter than the real road. */
+  shippingDistanceSource: 'ROAD' | 'STRAIGHT_LINE' | null;
+  /** true = delivery point was looked up from the typed address (no pin): an estimate. */
+  shippingEstimated: boolean | null;
+  /** Why the fee stayed a manual quote although automatic fees are on. */
+  shippingReason: 'NO_LOCATION' | 'TOO_FAR' | null;
   totalVnd: number | null;
   canPlaceOrder: boolean;
   blockers: QuoteBlocker[];
@@ -402,6 +449,14 @@ export interface OrderSummary {
   totalVnd: number;
   shippingFeeVnd: number | null;
   shippingNote: 'MANUAL_QUOTE' | null;
+  /** Distance behind an automatic fee (ADR-0033); null for a manual quote. */
+  shippingDistanceM: number | null;
+  /** Whole kilometres billed (distance rounded up, minimum 1). */
+  shippingBilledKm: number | null;
+  /** ROAD = measured on the road network; STRAIGHT_LINE = fallback, shorter than the real road. */
+  shippingDistanceSource: 'ROAD' | 'STRAIGHT_LINE' | null;
+  /** true = delivery point was looked up from the typed address (no pin): an estimate. */
+  shippingEstimated: boolean | null;
   isTest: boolean;
   createdAt: string;
 }
@@ -1165,6 +1220,21 @@ export function createApiClient(opts: ClientOptions) {
         (await request<Cart>('PATCH', `/v1/cart/items/${itemId}`, { quantity })).data,
       remove: async (itemId: string) =>
         (await request<Cart>('DELETE', `/v1/cart/items/${itemId}`)).data,
+      /** Public: price + stock-check guest lines held in the browser. Stores nothing. */
+      preview: async (lines: CartLine[]) =>
+        (await request<CartPreview>('POST', '/v1/guest-cart/preview', { lines })).data,
+      /** Signed-in: fold guest lines into the server cart. One key per merge attempt. */
+      merge: async (lines: CartLine[], idempotencyKey: string) =>
+        (
+          await request<CartMergeResult>(
+            'POST',
+            '/v1/cart/merge',
+            { lines },
+            {
+              'Idempotency-Key': idempotencyKey,
+            },
+          )
+        ).data,
     },
     checkout: {
       quote: async (b: {
@@ -1264,6 +1334,20 @@ export function createApiClient(opts: ClientOptions) {
           get: async () => (await request<StoreProfile>('GET', '/v1/admin/settings/store')).data,
           update: async (b: StoreProfile) =>
             (await request<StoreProfile>('PUT', '/v1/admin/settings/store', b)).data,
+        },
+        shipping: {
+          get: async () =>
+            (await request<ShippingSettings>('GET', '/v1/admin/settings/shipping')).data,
+          update: async (b: ShippingSettingsInput) =>
+            (await request<ShippingSettings>('PUT', '/v1/admin/settings/shipping', b)).data,
+          locate: async (address: string) =>
+            (
+              await request<{ point: { lat: number; lng: number } | null; geoProvider: string }>(
+                'POST',
+                '/v1/admin/settings/shipping/locate',
+                { address },
+              )
+            ).data,
         },
       },
       dashboard: {

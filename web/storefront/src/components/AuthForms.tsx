@@ -6,9 +6,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, ErrorState, Field, TextInput } from '@bizgo/ui-web';
 import { browserApi } from '@/lib/api';
+import { afterSignIn } from '@/lib/cart-store';
 import { errorKey, serverMessage } from '@/lib/errors';
 import { useNotify } from '@/lib/use-notify';
 import { GoogleSignIn } from './GoogleSignIn';
+import { useLogoutConfirm } from './LogoutConfirm';
 import { checkIdentity, checkName, checkPassword, fieldOfServerMessage } from '@/lib/validate';
 
 function useApiError() {
@@ -43,6 +45,12 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<{ identity?: string; password?: string }>({});
   const [done, setDone] = useState<string | null>(null);
+  const logout = useLogoutConfirm(() => setDone(null));
+  // sent here from the cart's checkout button: say why, and that the cart is kept
+  const [fromCheckout, setFromCheckout] = useState(false);
+  useEffect(() => {
+    setFromCheckout(new URLSearchParams(window.location.search).get('next') === '/thanh-toan');
+  }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -64,6 +72,7 @@ export function LoginForm() {
       const r = await browserApi().auth.login({ identity, password, realm: 'CUSTOMER' });
       notify.ok('loginOk', { name: r.user.displayName });
       setDone(r.user.displayName);
+      await afterSignIn(notify);
       // only same-site relative paths are honoured (no open redirect)
       const next = new URLSearchParams(window.location.search).get('next');
       router.push(next && /^\/(?!\/)/.test(next) ? next : '/tai-khoan');
@@ -78,27 +87,24 @@ export function LoginForm() {
     return (
       <FormShell title={t('loggedInTitle')}>
         <p role="status">{t('loggedInText', { name: done })}</p>
-        <Button
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await browserApi().auth.logout();
-              notify.ok('logoutOk');
-            } catch (e3) {
-              notify.fail(e3);
-            } finally {
-              setDone(null);
-            }
-          }}
-        >
+        <Button variant="secondary" onClick={logout.ask}>
           {t('logout')}
         </Button>
+        {logout.dialog}
       </FormShell>
     );
   }
 
   return (
     <FormShell title={t('loginTitle')}>
+      {fromCheckout ? (
+        <p
+          role="note"
+          className="mb-4 mt-0 rounded-control bg-green-mint px-3 py-2 text-[13px] text-green"
+        >
+          {t('checkoutNote')}
+        </p>
+      ) : null}
       <form onSubmit={submit} noValidate>
         {err.msg ? (
           <ErrorState

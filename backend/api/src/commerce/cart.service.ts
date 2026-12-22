@@ -78,7 +78,84 @@ export class CartService {
     };
   }
 
-  async add(userId: string, variantId: string, quantity: number): Promise<CartDto> {
+  /**
+   * Guest cart (ADR-0032): the browser keeps only `{variantId, quantity}`; this prices and checks stock
+   * for display. Nothing is stored and the result is informational — checkout re-prices (ADR-0010).
+   * Variants that no longer exist are reported in `missingVariantIds` so the client can drop them.
+   * `id` of a line is its variantId (there is no server cart row).
+   */
+  async preview(
+    lines: { variantId: string; quantity: number }[],
+  ): Promise<CartDto & { missingVariantIds: string[] }> {
+    const wanted = new Map<string, number>();
+    for (const l of lines) {
+      wanted.set(l.variantId, Math.min(MAX_QTY, (wanted.get(l.variantId) ?? 0) + l.quantity));
+    }
+    if (wanted.size > MAX_LINES)
+      throw new AppError('VALIDATION_ERROR', 'Giỏ hàng có quá nhiều dòng sản phẩm.');
+    const variants = await this.prisma.productVariant.findMany({
+      where: { id: { in: [...wanted.keys()] }, status: 'ACTIVE', product: { status: 'ACTIVE' } },
+      include: {
+        product: { include: { media: { orderBy: { sortOrder: 'asc' }, take: 1 } } },
+        priceRules: { where: { channel: 'RETAIL' } },
+        balances: true,
+      },
+    });
+    const byId = new Map(variants.map((v) => [v.id, v]));
+    const now = this.clock.now();
+    const items: CartDto['items'] = [];
+    const missingVariantIds: string[] = [];
+    for (const [variantId, quantity] of wanted) {
+      const v = byId.get(variantId);
+      if (!v) {
+        missingVariantIds.push(variantId);
+        continue;
+      }
+      const price = resolveUnitPrice(v.priceRules, quantity, now);
+      const stock = v.balances.reduce((a, b) => a + (b.onHand - b.reserved - b.quarantined), 0n);
+      items.push({
+        id: v.id,
+        variantId: v.id,
+        sku: v.sku,
+        name: v.product.displayName,
+        packLabel: v.packLabel,
+        imageUrl: v.product.media[0]?.storageKey ?? null,
+        quantity,
+        unitPriceVnd: price === null ? null : vndToJson(price),
+        available: stock >= BigInt(quantity),
+      });
+    }
+    return { note: 'ESTIMATE_ONLY', items, missingVariantIds };
+  }
+
+  /**
+   * Fold a guest cart into the signed-in customer's server cart. Quantities add up (clamped to the
+   * per-line limit); lines that cannot be sold are skipped and reported. Callers wrap this in an
+   * idempotency key so a second tab replaying the same merge cannot double the quantities.
+   */
+  async merge(
+    userId: string,
+    lines: { variantId: string; quantity: number }[],
+  ): Promise<{ cart: CartDto; merged: number; skipped: { variantId: string; message: string }[] }> {
+    const wanted = new Map<string, number>();
+    for (const l of lines) {
+      wanted.set(l.variantId, Math.min(MAX_QTY, (wanted.get(l.variantId) ?? 0) + l.quantity));
+    }
+    let merged = 0;
+    const skipped: { variantId: string; message: string }[] = [];
+    for (const [variantId, quantity] of wanted) {
+      try {
+        await this.add(userId, variantId, quantity, true);
+        merged++;
+      } catch (e) {
+        if (e instanceof AppError) skipped.push({ variantId, message: e.message });
+        else throw e;
+      }
+    }
+    return { cart: await this.get(userId), merged, skipped };
+  }
+
+  async add(userId: string, variantId: string, quantity: number, clamp = false): Promise<CartDto> {
     const variant = await this.prisma.productVariant.findUnique({
       where: { id: variantId },
       include: { product: true },
@@ -91,7 +168,8 @@ export class CartService {
     const existing = await this.prisma.cartItem.findUnique({
       where: { cartId_variantId: { cartId: cart.id, variantId } },
     });
-    const next = (existing?.quantity ?? 0) + quantity;
+    const sum = (existing?.quantity ?? 0) + quantity;
+    const next = clamp ? Math.min(sum, MAX_QTY) : sum;
     if (next > MAX_QTY) throw new AppError('QUANTITY_INVALID', 'Số lượng vượt giới hạn cho phép.');
     if (!existing) {
       const count = await this.prisma.cartItem.count({ where: { cartId: cart.id } });
