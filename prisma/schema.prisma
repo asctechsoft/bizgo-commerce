@@ -88,6 +88,7 @@ model User {
   supportRequests     SupportRequest[]
   externalIdentities  ExternalIdentity[]
   mfaRecoveryRequests MfaRecoveryRequest[]
+  factoryAssignment   FactoryAssignment?
 
   @@map("users")
 }
@@ -623,6 +624,7 @@ model Warehouse {
   balances     InventoryBalance[]
   movements    StockMovement[]
   reservations InventoryReservation[]
+  factories    Factory[]
 
   @@map("warehouses")
 }
@@ -741,6 +743,7 @@ model Order {
   financial       OrderFinancial?
   shipment        Shipment?
   supportRequests SupportRequest[]
+  fulfillmentJobs FulfillmentJob[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
@@ -1051,4 +1054,92 @@ model PromotionRedemption {
 
   @@index([promotionId, userId])
   @@map("promotion_redemptions")
+}
+
+// ───────────────────────────── Partner factory jobs (M013, ADR-0034) ─────────────────────────────
+
+enum FulfillmentJobStatus {
+  QUEUED
+  ACCEPTED
+  STOCK_CONFIRMED
+  PACKING
+  READY_FOR_HANDOVER
+  HANDED_OVER
+  BLOCKED
+  REJECTED
+  CANCELLED
+}
+
+/// A partner factory the owner has set up. Never seeded (D03). Tied to one warehouse: its stock is that warehouse's stock.
+model Factory {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique
+  name        String
+  warehouseId String   @map("warehouse_id") @db.Uuid
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  warehouse   Warehouse            @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  assignments FactoryAssignment[]
+  jobs        FulfillmentJob[]
+
+  @@map("factories")
+}
+
+/// A factory user (role FACTORY_MANAGER / FACTORY_STAFF) works for exactly one factory.
+model FactoryAssignment {
+  userId    String   @id @map("user_id") @db.Uuid
+  factoryId String   @map("factory_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  factory Factory @relation(fields: [factoryId], references: [id], onDelete: Restrict)
+
+  @@index([factoryId])
+  @@map("factory_assignments")
+}
+
+/// One factory's work on one whole order. At most one ACTIVE job per order (partial unique index in the migration SQL).
+/// Never carries money: the factory read model must not need to join price tables.
+model FulfillmentJob {
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobCode    String               @unique @map("job_code")
+  orderId    String               @map("order_id") @db.Uuid
+  factoryId  String               @map("factory_id") @db.Uuid
+  status     FulfillmentJobStatus @default(QUEUED)
+  /// Fixed whitelist code for the last REJECTED / BLOCKED / CANCELLED step; never shown to customers.
+  reasonCode String?              @map("reason_code")
+  note       String?
+  /// D03 undecided: stays null, no timers.
+  slaDueAt   DateTime?            @map("sla_due_at") @db.Timestamptz(6)
+  assignedBy String?              @map("assigned_by") @db.Uuid
+  createdAt  DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order   Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  factory Factory               @relation(fields: [factoryId], references: [id], onDelete: Restrict)
+  events  FulfillmentJobEvent[]
+
+  @@index([factoryId, status, createdAt])
+  @@index([orderId])
+  @@map("fulfillment_jobs")
+}
+
+/// Append-only (trigger).
+model FulfillmentJobEvent {
+  id         String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  jobId      String                @map("job_id") @db.Uuid
+  fromStatus FulfillmentJobStatus? @map("from_status")
+  toStatus   FulfillmentJobStatus  @map("to_status")
+  actorId    String?               @map("actor_id") @db.Uuid
+  reasonCode String?               @map("reason_code")
+  note       String?
+  requestId  String?               @map("request_id")
+  occurredAt DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  job FulfillmentJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+
+  @@index([jobId, occurredAt])
+  @@map("fulfillment_job_events")
 }

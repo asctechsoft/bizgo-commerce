@@ -102,7 +102,8 @@
     "noNotifications": "Chưa có thông báo mới.",
     "help": "Trợ giúp",
     "helpText": "Chưa có tài liệu hướng dẫn trong hệ thống. Khi cần hỗ trợ, hãy liên hệ người quản trị.",
-    "group_catalog": "Sản phẩm & giá"
+    "group_catalog": "Sản phẩm & giá",
+    "factories": "Xưởng đối tác"
   },
   "dashboard": {
     "title": "Tổng quan",
@@ -342,7 +343,27 @@
   "factory": {
     "title": "Cổng xưởng",
     "welcome": "Xin chào {name}",
-    "notReady": "Danh sách phiếu soạn hàng sẽ có ở Giai đoạn 3. Hiện chưa có chức năng nào cho xưởng — tài khoản đã đăng nhập và phân quyền đúng, không có quyền xem giá, giá vốn hay lãi."
+    "factoryLine": "Xưởng: {name}",
+    "notAssigned": "Tài khoản này chưa được gán cho xưởng nào. Hãy nhờ chủ cửa hàng gán tài khoản vào xưởng để thấy việc cần làm.",
+    "tabsAria": "Lọc danh sách việc",
+    "tabOpen": "Cần xử lý",
+    "tabAll": "Tất cả",
+    "empty": "Chưa có việc nào.",
+    "emptyOpenHint": "Khi BizGo giao đơn, việc sẽ hiện ở đây.",
+    "orderRef": "Đơn {ref}",
+    "lineSummary": "{lines} dòng · {units} gói",
+    "back": "Danh sách việc",
+    "frozen": "Khách đang yêu cầu hủy đơn này. Tạm dừng, chờ nhân viên BizGo quyết định.",
+    "items": "Hàng cần soạn",
+    "shipLabel": "Thông tin người nhận",
+    "shipLabelLater": "Thông tin người nhận chỉ hiện từ lúc bắt đầu đóng gói.",
+    "actions": "Thao tác",
+    "reason": "Lý do",
+    "reasonPick": "Chọn lý do",
+    "note": "Ghi chú ngắn",
+    "noteHint": "Bắt buộc khi chọn lý do khác.",
+    "send": "Gửi",
+    "history": "Lịch sử"
   },
   "errors": {
     "title": "Không tải được dữ liệu",
@@ -857,7 +878,13 @@
     "promotionCreated": "Đã tạo mã khuyến mại.",
     "promotionUpdated": "Đã cập nhật khuyến mại.",
     "staffMfaReset": "Đã đặt lại xác thực hai lớp. Người đó sẽ cài lại ở lần đăng nhập sau.",
-    "settingsSaved": "Đã lưu thông tin cửa hàng."
+    "settingsSaved": "Đã lưu thông tin cửa hàng.",
+    "jobUpdated": "Đã cập nhật việc của xưởng.",
+    "factorySaved": "Đã tạo xưởng.",
+    "factoryDeactivated": "Đã ngừng dùng xưởng.",
+    "factoryActivated": "Đã bật lại xưởng.",
+    "factoryUserAdded": "Đã gán tài khoản cho xưởng.",
+    "factoryUserRemoved": "Đã gỡ tài khoản khỏi xưởng."
   },
   "password": {
     "forcedTitle": "Đặt mật khẩu mới",
@@ -1685,6 +1712,89 @@
     "appearance": {
       "title": "Giao diện",
       "lead": "Chọn giao diện sáng, tối hoặc theo máy. Lựa chọn chỉ áp dụng cho trình duyệt này."
+    }
+  },
+  "jobs": {
+    "status": {
+      "QUEUED": "Chờ nhận",
+      "ACCEPTED": "Đã nhận",
+      "STOCK_CONFIRMED": "Đã xác nhận hàng",
+      "PACKING": "Đang đóng gói",
+      "READY_FOR_HANDOVER": "Sẵn sàng bàn giao",
+      "HANDED_OVER": "Đã bàn giao",
+      "BLOCKED": "Đang vướng",
+      "REJECTED": "Đã từ chối",
+      "CANCELLED": "Đã hủy"
+    },
+    "actions": {
+      "ACCEPT": "Nhận việc",
+      "REJECT": "Từ chối",
+      "CONFIRM_STOCK": "Xác nhận có hàng",
+      "BLOCK": "Báo vướng (thiếu/lỗi hàng)",
+      "START_PACKING": "Bắt đầu đóng gói",
+      "MARK_READY": "Đóng gói xong, sẵn sàng bàn giao"
+    },
+    "reasons": {
+      "CAPACITY": "Xưởng không đủ công suất",
+      "OUT_OF_STOCK": "Hết hàng",
+      "OUT_OF_SCOPE": "Ngoài phạm vi xưởng",
+      "OTHER": "Lý do khác",
+      "SHORTAGE": "Thiếu hàng",
+      "QUALITY_HOLD": "Hàng đang bị giữ chất lượng",
+      "ORDER_CANCELLED": "Đơn đã bị hủy",
+      "ORDER_ON_HOLD": "Đơn đang tạm giữ",
+      "ORDER_FAILED": "Đơn không thực hiện được",
+      "WITHDRAWN": "BizGo thu hồi việc"
+    },
+    "storage": {
+      "DRY": "Hàng khô",
+      "AMBIENT": "Nhiệt độ thường",
+      "CHILLED": "Bảo quản mát",
+      "FROZEN": "Bảo quản đông",
+      "FRAGILE": "Dễ vỡ"
+    }
+  },
+  "fulfillment": {
+    "title": "Xưởng thực hiện",
+    "pick": "Chọn xưởng",
+    "pickPlaceholder": "Chọn xưởng đối tác",
+    "assign": "Giao cho xưởng",
+    "assignHint": "Đơn vẫn ở trạng thái Đã xác nhận cho tới khi xưởng bắt đầu đóng gói. Hàng phải đang được giữ trong kho của xưởng.",
+    "noFactory": "Chưa có xưởng nào đang hoạt động. Chủ cửa hàng tạo xưởng ở mục Xưởng đối tác.",
+    "blocked": "Xưởng báo vướng",
+    "blockedHint": "Xử lý xong (có hàng, khách đồng ý) thì bấm Tiếp tục để xưởng làm tiếp, hoặc thu hồi việc.",
+    "factoryDoesPacking": "Xưởng đang làm bước đóng gói. Nhân viên BizGo chỉ cần bàn giao cho vận chuyển khi xưởng báo sẵn sàng.",
+    "resume": "Tiếp tục cho xưởng",
+    "withdraw": "Thu hồi việc",
+    "past": "Lịch sử giao việc ({n})"
+  },
+  "factories": {
+    "title": "Xưởng đối tác",
+    "intro": "Xưởng đối tác đóng gói và bàn giao hàng. Mỗi xưởng gắn với một kho; tài khoản xưởng chỉ thấy việc của xưởng mình, không thấy giá, giá vốn hay lãi.",
+    "empty": "Chưa có xưởng nào.",
+    "emptyHint": "Tạo xưởng ở khung bên phải, rồi gán tài khoản vai trò xưởng.",
+    "emptyAsk": "Hãy nhờ chủ cửa hàng tạo xưởng.",
+    "active": "Đang hoạt động",
+    "inactive": "Đã ngừng",
+    "warehouse": "Kho: {name}",
+    "users": "Tài khoản của xưởng",
+    "noUsers": "Chưa có tài khoản nào.",
+    "removeUser": "Gỡ",
+    "addUser": "Chọn tài khoản xưởng",
+    "assignUser": "Gán",
+    "deactivate": "Ngừng dùng",
+    "activate": "Bật lại",
+    "new": "Thêm xưởng",
+    "code": "Mã xưởng",
+    "codeHint": "Chữ, số, gạch nối. Không đổi được sau khi tạo.",
+    "name": "Tên xưởng",
+    "warehouseLabel": "Kho",
+    "warehousePick": "Chọn kho",
+    "noWarehouse": "Chưa có kho nào. Tạo kho ở mục Tồn kho trước.",
+    "create": "Tạo xưởng",
+    "role": {
+      "FACTORY_MANAGER": "Quản lý xưởng",
+      "FACTORY_STAFF": "Nhân viên xưởng"
     }
   }
 }

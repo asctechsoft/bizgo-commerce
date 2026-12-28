@@ -3727,6 +3727,825 @@
         ]
       }
     },
+    "/v1/admin/factories": {
+      "get": {
+        "operationId": "AdminFulfillmentController_factories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Partner factories with their warehouse and users",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      },
+      "post": {
+        "operationId": "AdminFulfillmentController_createFactory",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactoryCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Register a partner factory (tied to one warehouse). Never seeded.",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/factories/{id}": {
+      "patch": {
+        "operationId": "AdminFulfillmentController_updateFactory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactoryUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rename a factory or switch it on/off (off = no new orders)",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/factories/{id}/users/{userId}": {
+      "put": {
+        "operationId": "AdminFulfillmentController_assignUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign a factory-role account to this factory (moves it if it had another)",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminFulfillmentController_unassignUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an account from this factory",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/fulfillment/jobs": {
+      "get": {
+        "operationId": "AdminFulfillmentController_jobs",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "ACCEPTED",
+                "STOCK_CONFIRMED",
+                "PACKING",
+                "READY_FOR_HANDOVER",
+                "HANDED_OVER",
+                "BLOCKED",
+                "REJECTED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "open",
+            "required": false,
+            "in": "query",
+            "description": "true = only jobs that still need work (not finished)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "factoryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Factory jobs across factories (back-office view)",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/orders/{id}/fulfillment": {
+      "get": {
+        "operationId": "AdminFulfillmentController_orderJobs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Factory jobs of one order, newest first, with their history",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/orders/{id}/assign-factory": {
+      "post": {
+        "operationId": "AdminFulfillmentController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give a CONFIRMED order to a factory. The order stays CONFIRMED until the factory starts packing.",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/fulfillment/jobs/{id}/resume": {
+      "post": {
+        "operationId": "AdminFulfillmentController_resume",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A BLOCKED job is solved (stock arrived, customer agreed): back to the factory",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/admin/fulfillment/jobs/{id}/withdraw": {
+      "post": {
+        "operationId": "AdminFulfillmentController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a job back before packing started (then the order can go to another factory)",
+        "tags": [
+          "Admin Fulfillment"
+        ]
+      }
+    },
+    "/v1/factory/me": {
+      "get": {
+        "operationId": "FactoryController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The factory this account works for (null until the owner assigns it)",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs": {
+      "get": {
+        "operationId": "FactoryController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "ACCEPTED",
+                "STOCK_CONFIRMED",
+                "PACKING",
+                "READY_FOR_HANDOVER",
+                "HANDED_OVER",
+                "BLOCKED",
+                "REJECTED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "open",
+            "required": false,
+            "in": "query",
+            "description": "true = only jobs that still need work (not finished)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "This factory's jobs (no money, no customer e-mail)",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}": {
+      "get": {
+        "operationId": "FactoryController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One job: items, history, and the ship label from packing on",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}/accept": {
+      "post": {
+        "operationId": "FactoryController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Accept a queued job (factory manager only)",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}/reject": {
+      "post": {
+        "operationId": "FactoryController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a queued job with a reason code (factory manager only)",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}/stock-confirm": {
+      "post": {
+        "operationId": "FactoryController_stockConfirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm the goods are held in this factory’s warehouse",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}/block": {
+      "post": {
+        "operationId": "FactoryController_block",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Report a shortage or quality hold; staff then decide",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}/start-packing": {
+      "post": {
+        "operationId": "FactoryController_startPacking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start packing: the order moves to PACKING",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
+    "/v1/factory/jobs/{id}/ready": {
+      "post": {
+        "operationId": "FactoryController_ready",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "16–128 chars, unique per attempt",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Packed and ready for hand-over: the order moves to READY_TO_SHIP",
+        "tags": [
+          "Factory"
+        ]
+      }
+    },
     "/v1/articles": {
       "get": {
         "operationId": "PublicContentController_list",
@@ -5645,6 +6464,60 @@
         "required": [
           "status"
         ]
+      },
+      "FactoryCreateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Short unique code, e.g. the factory abbreviation the owner uses"
+          },
+          "name": {
+            "type": "string"
+          },
+          "warehouseId": {
+            "type": "string",
+            "description": "The warehouse whose stock this factory packs from"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "warehouseId"
+        ]
+      },
+      "FactoryUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssignOrderDto": {
+        "type": "object",
+        "properties": {
+          "factoryId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "factoryId"
+        ]
+      },
+      "JobReasonDto": {
+        "type": "object",
+        "properties": {
+          "reasonCode": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
       },
       "InquiryCreateDto": {
         "type": "object",

@@ -90,6 +90,8 @@ stateDiagram-v2
   ACCEPTED --> CANCELLED: order cancelled
 ```
 
+**Built so far (ADR-0034, DP-017):** `QUEUED → ACCEPTED → STOCK_CONFIRMED → PACKING → READY_FOR_HANDOVER → HANDED_OVER`, plus `BLOCKED` (resumed or withdrawn by staff), `REJECTED` and `CANCELLED`. `PICKING`, `PACKED` and `PARTIAL` wait for lots, parcels and photos. `HANDED_OVER` is set by the staff SHIP action in the same transaction that consumes the reservation, so stock is dispatched exactly once; the factory never consumes stock itself.
+
 Factory never swaps SKU; shortage ⇒ `BLOCKED` ⇒ sales presents customer choices (wait / substitute with explicit acceptance / split shipment / cancel+refund). Price changes need customer acknowledgement.
 
 ## Shipment

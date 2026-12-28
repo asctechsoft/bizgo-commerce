@@ -33,3 +33,7 @@
 /admin/forgot-password,/admin/forgot-password,POST /v1/auth/password/forgot,staff (public),Non-enumerating; e-mail link built from ADMIN_BASE_URL; SMTP required,P0
 /admin/reset-password,/admin/reset-password,POST /v1/auth/password/reset,staff (public),"One-use 30 min token; strength meter; authenticator or recovery code when MFA enrolled; sessions revoked",P0
 /admin/mfa-recovery,/admin/mfa-recovery,POST /v1/auth/mfa/recovery/request; /status; /cancel; /complete,staff (public),"E-mail + password; warning mail; 48 h wait; cancel any time; password again to complete; ADR-0031",P0
+/factory,/factory,GET /v1/factory/me; GET /v1/factory/jobs,factory (FACTORY realm),"Own factory jobs only; polls every 15 s; no money fields; ADR-0034",P0
+/factory/jobs/:id,/factory/jobs/[id],GET /v1/factory/jobs/:id; POST /v1/factory/jobs/:id/accept|reject|stock-confirm|block|start-packing|ready,factory (FACTORY realm),"Accept/reject manager only; ship label from packing; Idempotency-Key; other factory job is 404",P0
+/admin/factories,/admin/factories,GET/POST /v1/admin/factories; PATCH /v1/admin/factories/:id; PUT/DELETE /v1/admin/factories/:id/users/:userId,staff (order:assign-factory; settings:write; user:manage),"Nothing seeded; factory tied to a warehouse; ADR-0034",P0
+/admin/orders/:id (factory panel),/admin/orders/[id],GET /v1/admin/orders/:id/fulfillment; POST /v1/admin/orders/:id/assign-factory; POST /v1/admin/fulfillment/jobs/:id/resume|withdraw,staff (order:assign-factory),"Assign a CONFIRMED order; staff pack/ready hidden while a job is active",P0

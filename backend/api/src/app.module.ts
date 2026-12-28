@@ -44,6 +44,11 @@ import { ContentService } from './content/content.service';
 import { CatalogService } from './catalog/catalog.service';
 import { AllExceptionsFilter, EnvelopeInterceptor, RequestIdMiddleware } from './common/http';
 import { APP_CONFIG, type AppConfig } from './config/env';
+import {
+  AdminFulfillmentController,
+  FactoryController,
+} from './fulfillment/fulfillment.controllers';
+import { FulfillmentService } from './fulfillment/fulfillment.service';
 import { HealthController } from './health/health.controller';
 import { InfraModule } from './infra/infra.module';
 import { MeController } from './me/me.controller';
@@ -68,6 +73,8 @@ export class AppModule implements NestModule {
         MeOrdersController,
         MeSupportController,
         AdminCommerceController,
+        AdminFulfillmentController,
+        FactoryController,
         PublicContentController,
         AdminContentController,
       ],
@@ -88,6 +95,7 @@ export class AppModule implements NestModule {
         DistanceService,
         CartService,
         OrdersService,
+        FulfillmentService,
         DashboardService,
         RevenueService,
         OrderEventsService,

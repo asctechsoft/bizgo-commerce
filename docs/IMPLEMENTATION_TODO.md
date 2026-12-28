@@ -87,3 +87,7 @@ From now on each change is tracked as a Development Package (`docs/process/DEV_W
 - Waiting on the owner (part of D05): tariff figures (base fee, fee per km, max km, optional free-ship threshold) and a confirmed shop point. Until saved, customers see "Báo sau khi xác nhận". Choose `GEO_PROVIDER` (osm for dev, goong + `GOONG_API_KEY` for production).
 - Not built: carrier API pricing, zone/weight/cold-chain surcharges.
 
+## Status addendum (2026-12-28) — partner factory jobs (Phase 3, slice 1)
+- Built (DP-017, `docs/dev-packages/DP-017-fulfillment-factory-jobs/`, IN_PROGRESS): factories tied to a warehouse, factory users, jobs per order (assign → accept/reject → stock-confirm → start packing → ready), staff SHIP completes the job and stays the only stock consumer, cancel/hold/fail cancel the job, factory DTO allowlist with key-scan test, factory portal and back-office panel (ADR-0034).
+- Not built: lots and FEFO pick, partial jobs, packing photos (needs private storage D10/D11), restricted DB role and views, COD on the label (D13), SLA timers (D03), public tracking timeline and notifications (P3-06), shortage customer-choice flow beyond resume/withdraw.
+- Shipping rule revised 2026-12-28: first 5 km free for orders from 1,000,000 VND only (ADR-0033 text updated; values are owner settings).

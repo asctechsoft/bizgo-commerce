@@ -4,12 +4,20 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import type { AdminOrderAction, AdminOrderDetail, Carrier, OrderStatus } from '@bizgo/contracts';
+import type {
+  AdminFulfillmentJob,
+  AdminOrderAction,
+  AdminOrderDetail,
+  Carrier,
+  OrderStatus,
+} from '@bizgo/contracts';
 import { Badge, Button, Field, Skeleton, TextInput } from '@bizgo/ui-web';
 import { ActionError } from '@/components/ActionError';
 import { AdminShell } from '@/components/AdminShell';
 import { AuthGate, useBackoffice } from '@/components/AuthGate';
 import { InvoicePrint } from '@/components/InvoicePrint';
+import { OPEN_JOB } from '@/components/FactoryBits';
+import { OrderFulfillmentPanel } from '@/components/OrderFulfillmentPanel';
 import {
   IconBag,
   IconClockO,
@@ -77,12 +85,15 @@ function Detail() {
   const [adjustFee, setAdjustFee] = useState(false);
   const [cancelReason, setCancelReason] = useState('OUT_OF_STOCK');
   const [carriers, setCarriers] = useState<Carrier[] | null>(null);
+  const [jobs, setJobs] = useState<AdminFulfillmentJob[]>([]);
   const key = useRef<{ id: string; key: string } | null>(null);
   const retry = useRef<(() => Promise<void>) | null>(null);
 
   const load = useCallback(async () => {
     try {
       setO(await api.admin.orders.get(id));
+      // factory jobs are a side panel: a failure here must not hide the order itself
+      setJobs(await api.admin.fulfillment.forOrder(id).catch(() => []));
       setError(null);
     } catch (e) {
       setError(e);
@@ -167,7 +178,10 @@ function Detail() {
     o.paymentMethod === 'COD' &&
     (st === 'DELIVERED' || st === 'COMPLETED') &&
     o.payment.status === 'PENDING';
-  const hasFlow = !!o && (FLOW.some((x) => x.from.includes(o.status)) || canCod);
+  // while a factory job is active the factory does the packing steps (ADR-0034): hide the staff buttons
+  const factoryHasIt = jobs.some((j) => OPEN_JOB.includes(j.status));
+  const flow = FLOW.filter((x) => !(factoryHasIt && (x.action === 'pack' || x.action === 'ready')));
+  const hasFlow = !!o && (flow.some((x) => x.from.includes(o.status)) || canCod);
   const hasForms =
     !!o && (o.status === 'READY_TO_SHIP' || canFee || CANCELLABLE.includes(o.status));
   const [copied, setCopied] = useState(false);
@@ -473,6 +487,13 @@ function Detail() {
                 </Card>
               ) : null}
 
+              <OrderFulfillmentPanel
+                orderId={id}
+                orderStatus={o.status}
+                jobs={jobs}
+                onChanged={load}
+              />
+
               <div data-no-print>
                 <Card id="od-act" title={t('actions')} icon={<IconGear className="h-5 w-5" />}>
                   <div aria-live="polite">
@@ -490,19 +511,21 @@ function Detail() {
                   ) : null}
 
                   <div className="flex flex-wrap gap-2">
-                    {FLOW.filter((x) => x.from.includes(o.status)).map((x) => (
-                      <Button
-                        key={x.action}
-                        variant={x.primary ? 'primary' : 'secondary'}
-                        loading={busy === x.action}
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void run(x.action, (k) => api.admin.orders.act(id, x.action, k))
-                        }
-                      >
-                        {t(x.action)}
-                      </Button>
-                    ))}
+                    {flow
+                      .filter((x) => x.from.includes(o.status))
+                      .map((x) => (
+                        <Button
+                          key={x.action}
+                          variant={x.primary ? 'primary' : 'secondary'}
+                          loading={busy === x.action}
+                          disabled={busy !== null}
+                          onClick={() =>
+                            void run(x.action, (k) => api.admin.orders.act(id, x.action, k))
+                          }
+                        >
+                          {t(x.action)}
+                        </Button>
+                      ))}
                     {canCod ? (
                       <Button
                         loading={busy === 'cod'}

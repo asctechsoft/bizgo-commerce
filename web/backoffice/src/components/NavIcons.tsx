@@ -1,6 +1,7 @@
 const PATHS = {
   dashboard: 'M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z',
   box: 'M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8',
+  factory: 'M3 21V10l6 4v-4l6 4V6h3v15H3ZM7 17h.01M11 17h.01M15 17h.01',
   tag: 'M3 12V4h8l10 10-8 8L3 12ZM8 8h.01',
   cart: 'M3 4h2l2.4 11h10.2L20 8H6.2M9 19.5h.01M17 19.5h.01',
   truck: 'M3 6h11v10H3zM14 9h4l3 3v4h-7M7.5 18h.01M17.5 18h.01',

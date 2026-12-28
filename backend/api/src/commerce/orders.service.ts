@@ -33,6 +33,7 @@ import { InventoryService } from './inventory.service';
 import { OrderEventsService } from './order-events.service';
 import { PromotionsService } from './promotions.service';
 import { QuoteService, type StoredDistance } from './quote.service';
+import { guardStaffPackingSteps, syncJobsAfterOrderMove } from '../fulfillment/job-sync';
 import { SettingsService } from './settings.service';
 
 const B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -458,6 +459,8 @@ export class OrdersService {
       requestId: string;
       userScope?: string;
       shipment?: { carrier?: string; carrierId?: string; trackingCode: string };
+      /** true only when the factory-job flow drives the step (ADR-0034); staff packing steps are refused while a job is active */
+      viaJob?: boolean;
     },
   ): Promise<{ from: OrderStatus; to: OrderStatus }> {
     const order = await tx.order.findFirst({
@@ -472,6 +475,7 @@ export class OrdersService {
         [{ from: order.status, action: p.action }],
       );
     }
+    await guardStaffPackingSteps(tx, order.id, p.action, p.viaJob === true);
     const moved = await tx.order.updateMany({
       where: { id: order.id, status: order.status },
       data: { status: to },
@@ -525,6 +529,13 @@ export class OrdersService {
       });
       await this.inventory.consumeOrder(tx, order.id, p.actor.userId);
     }
+    await syncJobsAfterOrderMove(tx, {
+      orderId: order.id,
+      action: p.action,
+      to,
+      actorId: p.actor.userId,
+      requestId: p.requestId,
+    });
     if (p.action === 'DELIVER') {
       await tx.shipment.updateMany({
         where: { orderId: order.id, deliveredAt: null },

@@ -19,7 +19,9 @@ export function useNotify() {
         // The inline MFA step-up form already handles this one; a toast would only add noise.
         if (e instanceof ApiError && e.code === 'STEP_UP_REQUIRED') return;
         const specific =
-          e instanceof ApiError && e.code === 'VALIDATION_ERROR' && e.body.message
+          e instanceof ApiError &&
+          (e.code === 'VALIDATION_ERROR' || e.code === 'INVALID_STATE_TRANSITION') &&
+          e.body.message
             ? e.body.message
             : null;
         toast.error(specific ?? t(errorKey(e).key));

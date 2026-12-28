@@ -65,6 +65,12 @@ const NAV: NavGroup[] = [
         badge: 'pendingOrders',
       },
       { key: 'shipping', icon: 'truck', href: '/admin/shipping', needs: 'shipment:manage' },
+      {
+        key: 'factories',
+        icon: 'factory',
+        href: '/admin/factories',
+        needs: 'order:assign-factory',
+      },
       { key: 'support', icon: 'headset', href: '/admin/support', needs: 'support:handle' },
     ],
   },

@@ -859,6 +859,117 @@ export interface PromotionInput {
   validTo?: string;
 }
 
+// ───────────────────────────── Partner factory jobs (M013, ADR-0034) ─────────────────────────────
+
+export type FactoryJobStatus =
+  | 'QUEUED'
+  | 'ACCEPTED'
+  | 'STOCK_CONFIRMED'
+  | 'PACKING'
+  | 'READY_FOR_HANDOVER'
+  | 'HANDED_OVER'
+  | 'BLOCKED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type FactoryJobAction =
+  | 'ACCEPT'
+  | 'REJECT'
+  | 'CONFIRM_STOCK'
+  | 'BLOCK'
+  | 'START_PACKING'
+  | 'MARK_READY';
+
+/** Path segment of each factory action (POST /v1/factory/jobs/:id/<segment>). */
+export const FACTORY_ACTION_PATH: Record<FactoryJobAction, string> = {
+  ACCEPT: 'accept',
+  REJECT: 'reject',
+  CONFIRM_STOCK: 'stock-confirm',
+  BLOCK: 'block',
+  START_PACKING: 'start-packing',
+  MARK_READY: 'ready',
+};
+
+export const FACTORY_REJECT_REASONS = [
+  'CAPACITY',
+  'OUT_OF_STOCK',
+  'OUT_OF_SCOPE',
+  'OTHER',
+] as const;
+export const FACTORY_BLOCK_REASONS = ['SHORTAGE', 'QUALITY_HOLD', 'OTHER'] as const;
+
+/** What a factory user sees: no price, discount, total, payment, cost, margin or customer e-mail. */
+export interface FactoryJob {
+  id: string;
+  jobCode: string;
+  orderRef: string;
+  status: FactoryJobStatus;
+  slaDueAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: {
+    sku: string;
+    name: string;
+    packLabel: string;
+    quantity: number;
+    storageClass: string | null;
+  }[];
+  reason: { code: string; note: string | null } | null;
+  shipLabel: { receiverName: string; phone: string; addressLines: string[] } | null;
+  actions: (FactoryJobAction | 'HAND_OVER' | 'CANCEL' | 'RESUME')[];
+  frozen: boolean;
+  timeline: { from: FactoryJobStatus | null; to: FactoryJobStatus; at: string }[];
+}
+
+export interface FactoryJobListItem {
+  id: string;
+  jobCode: string;
+  orderRef: string;
+  status: FactoryJobStatus;
+  itemCount: number;
+  units: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FactoryJobsQuery {
+  status?: FactoryJobStatus;
+  open?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface AdminFactory {
+  id: string;
+  code: string;
+  name: string;
+  warehouseId: string;
+  warehouseName: string;
+  isActive: boolean;
+  users: { userId: string; displayName: string; roles: string[] }[];
+}
+
+export interface AdminFulfillmentJob {
+  id: string;
+  jobCode: string;
+  orderId: string;
+  orderNumber: string;
+  factoryId: string;
+  factoryName: string;
+  status: FactoryJobStatus;
+  reasonCode: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  timeline: {
+    from: FactoryJobStatus | null;
+    to: FactoryJobStatus;
+    at: string;
+    reasonCode: string | null;
+    note: string | null;
+  }[];
+}
+
 export type AdminOrderAction =
   | 'confirm'
   | 'hold'
@@ -1299,6 +1410,33 @@ export function createApiClient(opts: ClientOptions) {
             .data,
       },
     },
+    factory: {
+      me: async () =>
+        (await request<{ factory: { id: string; name: string } | null }>('GET', '/v1/factory/me'))
+          .data,
+      jobs: async (q: FactoryJobsQuery = {}) =>
+        page(
+          await request<FactoryJobListItem[]>(
+            'GET',
+            `/v1/factory/jobs${buildQuery({ ...q, open: q.open ? 'true' : undefined })}`,
+          ),
+        ),
+      job: async (id: string) => (await request<FactoryJob>('GET', `/v1/factory/jobs/${id}`)).data,
+      act: async (
+        id: string,
+        action: FactoryJobAction,
+        idempotencyKey: string,
+        opts: { reasonCode?: string; note?: string } = {},
+      ) =>
+        (
+          await request<{ id: string; status: FactoryJobStatus }>(
+            'POST',
+            `/v1/factory/jobs/${id}/${FACTORY_ACTION_PATH[action]}`,
+            opts,
+            { 'Idempotency-Key': idempotencyKey },
+          )
+        ).data,
+    },
     admin: {
       audit: async (q: { entityType?: string; before?: number; limit?: number } = {}) =>
         (await request<AuditPage>('GET', `/v1/admin/audit${buildQuery({ ...q })}`)).data,
@@ -1626,6 +1764,75 @@ export function createApiClient(opts: ClientOptions) {
           (await request<Carrier>('POST', '/v1/admin/carriers', b)).data,
         update: async (id: string, b: CarrierInput) =>
           (await request<Carrier>('PATCH', `/v1/admin/carriers/${id}`, b)).data,
+      },
+      factories: {
+        list: async () => (await request<AdminFactory[]>('GET', '/v1/admin/factories')).data,
+        create: async (b: { code: string; name: string; warehouseId: string }) =>
+          (await request<{ id: string }>('POST', '/v1/admin/factories', b)).data,
+        update: async (id: string, b: { name?: string; isActive?: boolean }) =>
+          (await request<{ id: string }>('PATCH', `/v1/admin/factories/${id}`, b)).data,
+        assignUser: async (id: string, userId: string) =>
+          (
+            await request<{ factoryId: string; userId: string }>(
+              'PUT',
+              `/v1/admin/factories/${id}/users/${userId}`,
+            )
+          ).data,
+        removeUser: async (id: string, userId: string) =>
+          (
+            await request<{ removed: boolean }>(
+              'DELETE',
+              `/v1/admin/factories/${id}/users/${userId}`,
+            )
+          ).data,
+      },
+      fulfillment: {
+        forOrder: async (orderId: string) =>
+          (await request<AdminFulfillmentJob[]>('GET', `/v1/admin/orders/${orderId}/fulfillment`))
+            .data,
+        list: async (
+          q: {
+            factoryId?: string;
+            orderId?: string;
+            status?: FactoryJobStatus;
+            open?: boolean;
+            page?: number;
+            limit?: number;
+          } = {},
+        ) =>
+          page(
+            await request<AdminFulfillmentJob[]>(
+              'GET',
+              `/v1/admin/fulfillment/jobs${buildQuery({ ...q, open: q.open ? 'true' : undefined })}`,
+            ),
+          ),
+        assign: async (orderId: string, factoryId: string, idempotencyKey: string) =>
+          (
+            await request<{ id: string; jobCode: string; status: 'QUEUED' }>(
+              'POST',
+              `/v1/admin/orders/${orderId}/assign-factory`,
+              { factoryId },
+              { 'Idempotency-Key': idempotencyKey },
+            )
+          ).data,
+        resume: async (jobId: string, idempotencyKey: string) =>
+          (
+            await request<{ id: string; status: FactoryJobStatus }>(
+              'POST',
+              `/v1/admin/fulfillment/jobs/${jobId}/resume`,
+              {},
+              { 'Idempotency-Key': idempotencyKey },
+            )
+          ).data,
+        withdraw: async (jobId: string, idempotencyKey: string, note?: string) =>
+          (
+            await request<{ id: string; status: FactoryJobStatus }>(
+              'POST',
+              `/v1/admin/fulfillment/jobs/${jobId}/withdraw`,
+              note ? { note } : {},
+              { 'Idempotency-Key': idempotencyKey },
+            )
+          ).data,
       },
       media: {
         add: async (id: string, file: File) => {
